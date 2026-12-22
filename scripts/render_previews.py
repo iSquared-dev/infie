@@ -257,11 +257,76 @@ def render_floating():
         img.save(OUT / f"{name}-angled.png")
 
 
+def assemble_magnetic():
+    base = load(STL / "magnetic" / "infie-mag-base.stl")
+    arch = load(STL / "magnetic" / "infie-mag-arch.stl")
+    figure = load(STL / "magnetic" / "infie-mag-figure.stl")
+    base.apply_translation(-base.bounds[0])
+    # Arch prints flat on its side: stand it up so thickness becomes depth.
+    arch = arch.copy()
+    arch.apply_transform(trimesh.transformations.rotation_matrix(np.deg2rad(90), [1, 0, 0]))
+    arch.apply_translation(-arch.bounds[0])
+    arch.apply_translation([2.2, 42.0, 6.0])
+    figure = figure.copy()
+    figure.apply_transform(trimesh.transformations.rotation_matrix(np.deg2rad(90), [1, 0, 0]))
+    figure.apply_translation(-figure.centroid)
+    # Hover Infie under the apex with a ~12 mm top gap and ~36 mm bottom gap.
+    figure.apply_translation([40.0, 28.0, 14.0 + 36.0 + 29.0])
+    tail_z = float(figure.bounds[0][2])
+    gap = max(8.0, tail_z - 14.2)
+    line = trimesh.creation.cylinder(radius=0.18, height=gap, sections=10)
+    line.apply_translation([40.0, 28.0, 14.2 + gap * 0.5])
+    return [base, arch, figure, line]
+
+
+def render_magnetic():
+    parts = assemble_magnetic()
+    cols = [
+        np.array([32, 36, 42], dtype=np.float64),
+        np.array([58, 66, 74], dtype=np.float64),
+        np.array([46, 196, 186], dtype=np.float64),
+        np.array([210, 230, 236], dtype=np.float64),
+    ]
+    eye, target, up = frame_camera(parts, "angled")
+    ang = caption(
+        rasterize(parts, cols, eye, target, size=(1000, 860), fov=30, up=up),
+        "Magnetic Infie stand — angled",
+    )
+    ang.save(OUT / "magnetic-stand-angled.png")
+    bounds = np.array([m.bounds for m in parts])
+    mn = bounds[:, 0].min(axis=0)
+    mx = bounds[:, 1].max(axis=0)
+    center = (mn + mx) * 0.5
+    span = float(np.linalg.norm(mx - mn))
+    front_eye = center + np.array([0.0, -span * 1.45, span * 0.08])
+    front = caption(
+        rasterize(parts, cols, front_eye, center, size=(1000, 860), fov=30, up=np.array([0.0, 0.0, 1.0])),
+        "Magnetic Infie stand — front",
+    )
+    front.save(OUT / "magnetic-stand-front.png")
+    print("wrote magnetic previews")
+    for name in (
+        "infie-mag-base",
+        "infie-mag-arch",
+        "infie-mag-figure",
+        "infie-mag-nfc-cap",
+        "magnet-fit-test-gauge",
+    ):
+        mesh = load(STL / "magnetic" / f"{name}.stl")
+        eye, target, up = frame_camera([mesh], "angled")
+        img = caption(
+            rasterize([mesh], [np.array([70, 200, 196])], eye, target, size=(900, 680), up=up),
+            name,
+        )
+        img.save(OUT / f"{name}-angled.png")
+
+
 def render_sheet():
     tiles = []
     for form in ("mist", "glyph", "surge", "compile"):
         tiles.append(Image.open(OUT / f"card-{form}-angled.png"))
     tiles.append(Image.open(OUT / "floating-stand-angled.png"))
+    tiles.append(Image.open(OUT / "magnetic-stand-angled.png"))
     w = max(t.width for t in tiles)
     h = sum(t.height for t in tiles) + 16 * (len(tiles) - 1)
     sheet = Image.new("RGB", (w, h), (12, 16, 22))
@@ -283,6 +348,7 @@ def main():
     for form in ("mist", "glyph", "surge", "compile"):
         render_card(form)
     render_floating()
+    render_magnetic()
     render_sheet()
 
 

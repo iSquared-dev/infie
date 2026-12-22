@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate Infie GDC cards and the 3mm-rod floating desk display."""
+"""Generate Infie GDC cards, the 3 mm-rod stand, and the magnetic NFC stand."""
 
 from __future__ import annotations
 
@@ -63,6 +63,7 @@ def parse_args():
     p.add_argument("--all", action="store_true", help="Generate every STL")
     p.add_argument("--cards", action="store_true")
     p.add_argument("--floating", action="store_true")
+    p.add_argument("--magnetic", action="store_true")
     p.add_argument("--card-width", type=float, default=CARD_DEFAULTS["width"])
     p.add_argument("--card-height", type=float, default=CARD_DEFAULTS["height"])
     p.add_argument("--corner-radius", type=float, default=CARD_DEFAULTS["corner_radius"])
@@ -75,6 +76,17 @@ def parse_args():
     p.add_argument("--socket-depth", type=float, default=FLOAT_DEFAULTS["socket_depth"])
     p.add_argument("--figure-height", type=float, default=FLOAT_DEFAULTS["figure_height"])
     p.add_argument("--base-width", type=float, default=FLOAT_DEFAULTS["base_width"])
+    p.add_argument("--mag-base-width", type=float, default=80.0)
+    p.add_argument("--mag-base-depth", type=float, default=56.0)
+    p.add_argument("--mag-base-height", type=float, default=14.0)
+    p.add_argument("--mag-figure-height", type=float, default=58.0)
+    p.add_argument("--magnet-diameter", type=float, default=10.3)
+    p.add_argument("--magnet-depth", type=float, default=3.3)
+    p.add_argument("--nfc-diameter", type=float, default=26.5)
+    p.add_argument("--nfc-wall", type=float, default=1.2)
+    p.add_argument("--tether-diameter", type=float, default=1.2)
+    p.add_argument("--arch-thickness", type=float, default=9.0)
+    p.add_argument("--apex-above-deck", type=float, default=110.0)
     p.add_argument("--out", type=Path, default=ROOT / "stl")
     return p.parse_args()
 
@@ -445,6 +457,15 @@ def write_manifest(out: Path, args, written):
             "figure_height_mm": args.figure_height,
             "base_width_mm": args.base_width,
         },
+        "magnetic": {
+            "base_mm": [args.mag_base_width, args.mag_base_depth, args.mag_base_height],
+            "figure_height_mm": args.mag_figure_height,
+            "magnet_pocket_mm": [args.magnet_diameter, args.magnet_depth],
+            "nfc_diameter_mm": args.nfc_diameter,
+            "nfc_wall_mm": args.nfc_wall,
+            "tether_diameter_mm": args.tether_diameter,
+            "apex_above_deck_mm": args.apex_above_deck,
+        },
         "files": written,
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
@@ -452,7 +473,7 @@ def write_manifest(out: Path, args, written):
 
 def main():
     args = parse_args()
-    if not (args.all or args.cards or args.floating):
+    if not (args.all or args.cards or args.floating or args.magnetic):
         args.all = True
     geom = load_geometry()
     written = []
@@ -482,6 +503,23 @@ def main():
             ("floating/rod-fit-test-gauge.stl", lambda: build_gauge(args)),
         ]
         for rel, builder in jobs:
+            path = args.out / rel
+            print(f"building {path.name} ...")
+            man = builder()
+            tm = save_stl(man, path)
+            written.append(
+                {
+                    "path": str(path.relative_to(ROOT)),
+                    "bounds": tm.bounds.tolist(),
+                    "volume_mm3": float(tm.volume),
+                }
+            )
+            print(f"  wrote {path}  volume={tm.volume:.1f} mm^3  bounds={tm.bounds}")
+
+    if args.all or args.magnetic:
+        from generate_magnetic import magnetic_jobs
+
+        for rel, builder in magnetic_jobs(geom, args):
             path = args.out / rel
             print(f"building {path.name} ...")
             man = builder()

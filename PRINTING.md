@@ -137,6 +137,104 @@ Print `infie-floating-accent.stl` flat. It is a 2.2 mm infinity plate with lobe 
 
 Assembled height is roughly **115–125 mm**, depending on the exposed rod length.
 
+## Version 3 — magnetic NFC fundraising stand
+
+Files:
+
+- `stl/magnetic/magnet-fit-test-gauge.stl`
+- `stl/magnetic/infie-mag-base.stl`
+- `stl/magnetic/infie-mag-arch.stl`
+- `stl/magnetic/infie-mag-figure.stl`
+- `stl/magnetic/infie-mag-nfc-cap.stl`
+
+This edition uses cheap bulk hardware and a single-color Ender 3. Target BOM is about **$1 per stand**.
+
+### Hardware BOM
+
+| Part | Spec | Approx. cost |
+| --- | --- | --- |
+| Disc magnets, 2× | 10 mm diameter × 3 mm thick, N35–N52 | $0.20–$0.40 |
+| NFC sticker | 25 mm round NTAG215, ~0.3 mm thick | $0.25–$0.40 |
+| Invisible tether | 0.20–0.25 mm clear monofilament, 4–6 lb | $0.05 |
+| CA glue | 1 dab per magnet, tag cover, and arch feet | $0.05 |
+| PLA | base + arch + figure + cap + gauge share | $0.20–$0.35 |
+| **Total** | | **about $1** |
+
+Sell or pledge the assembled stand at **$15**. Print the magnet gauge before a batch.
+
+### 1. Magnet gauge
+
+The gauge has labeled pockets at **10.1 / 10.2 / 10.3 / 10.4 mm**, each 3.3 mm deep. Drop a magnet into each pocket. The default STLs use **10.3 mm**. If that fit is wrong, regenerate:
+
+```bash
+python3 scripts/generate.py --magnetic --magnet-diameter 10.2
+```
+
+A 10 × 3 mm magnet should drop in with light finger pressure and stay put with a dab of CA. The pocket entry is chamfered.
+
+### 2. Base
+
+- Size: **80 × 56 × 14.8 mm** including 0.8 mm raised lettering
+- Print with the large flat bottom on the bed
+- Optional two-tone: pause at **Z = 14.0 mm** (layer 70) and switch to white for `iSquared.dev` and `i²`
+- Two rear mortises accept the arch feet
+- Center **1.2 mm** tether bore runs through the deck
+- Underside **26.5 mm** NFC well sits behind a **1.2 mm** top wall
+- Underside tension-cleat channel and knot well let you pull the monofilament taut
+
+NFC assembly, preferred method:
+
+1. Program a 25 mm NTAG215 sticker to open `https://isquared.dev/prototype/` with NFC Tools or any NTAG215 writer.
+2. Flip the base over.
+3. Press the sticker into the underside well, adhesive toward the 1.2 mm top wall.
+4. Press or glue `infie-mag-nfc-cap.stl` flush into the well. The cap is **26.1 × 1.8 mm**.
+5. Tap a phone on the `iSquared.dev` deck and confirm the prototype URL opens.
+
+Optional pause-at-height seal: if you would rather bury the tag mid-print, pause at **Z = 12.6 mm**, set the programmed sticker into a 1.0 mm cavity, resume, and skip the cover disc. The underside pocket plus cap is the more reliable path.
+
+### 3. Arch
+
+Print `infie-mag-arch.stl` **flat on its side**. No supports. Size is about **75.6 × 123.4 × 9.0 mm**.
+
+1. Glue one 10 × 3 mm magnet into the apex pocket. The pocket opens toward the inside of the crown, so it faces **down** after the arch is stood up.
+2. Dry-fit the two feet into the base mortises.
+3. Glue the feet if the snap fit is loose.
+
+Assembled, the magnet face sits about **105–115 mm** above the base deck.
+
+### 4. Figure
+
+Print `infie-mag-figure.stl` **on its flattened back**, same orientation as the v2 figure. Size is about **70.5 × 62.3 × 14.4 mm**. Solid volume is about 7.1 cm³; at 10–15% infill the printed figure should land near **8–12 g**, light enough for the 10 × 3 mm magnet to lift.
+
+- Top-center crest: upward-facing **10.3 × 3.3 mm** magnet pocket
+- Tail tip: **1.2 mm** tether bore and knot recess
+
+Glue the second magnet into the crest pocket.
+
+### 5. Magnet polarity
+
+Hold the two magnets together **before** gluing. Mark the faces that attract. Install them so those attracting faces point toward each other: arch magnet facing down, Infie magnet facing up. If the magnets oppose, Infie will be pushed away and the stand will not hover.
+
+### 6. Invisible tether and hover gap
+
+1. Tie a small knot in 0.20–0.25 mm clear monofilament and seat it in Infie’s tail recess. A dab of CA on the knot is optional.
+2. Drop the free end through the base tether bore.
+3. Let the magnets lift Infie.
+4. From the underside, pull the line until the air gap between the two magnets is **10–14 mm**.
+5. Take a turn around the tension cleat, tie off in the knot well, and add a drop of CA.
+6. Trim the excess line. The bottom gap under Infie’s tail should land around **30–40 mm**.
+
+Assembled height is about **130–140 mm**.
+
+Print-time notes for one stand, 0.2 mm layers:
+
+- Gauge: ~5 min
+- NFC cap: ~5 min
+- Figure: ~35–50 min, ~8–12 g at 10–15% infill
+- Arch: ~45–70 min
+- Base: ~70–100 min
+- Full set: roughly 3 hours
+
 ## Checklist
 
 - [ ] Gauge printed and rod fit confirmed
@@ -145,4 +243,8 @@ Assembled height is roughly **115–125 mm**, depending on the exposed rod lengt
 - [ ] Base socket opens upward
 - [ ] Figure printed on its back
 - [ ] Rod length leaves Infie floating 35–50 mm above the base
+- [ ] Magnet gauge printed and 10.3 mm pocket fit confirmed
+- [ ] Attracting magnet faces point toward each other
+- [ ] NFC tag programmed to `https://isquared.dev/prototype/` and readable through the base deck
+- [ ] Monofilament tensioned to a 10–14 mm magnet gap
 - [ ] `python3 scripts/verify_meshes.py` still passes after any regeneration

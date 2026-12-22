@@ -2,7 +2,7 @@
 
 Infie 3D form assets and 3D-printable designs for [The iSquared Project (i²)](https://isquared.dev).
 
-Infie is iSquared’s project-management agent. Her four forms are **Mist**, **Glyph**, **Surge**, and **Compile**. This repository turns her companion-model geometry into collector cards and a floating desk display that a single-color Ender 3 can print.
+Infie is iSquared’s project-management agent. Her four forms are **Mist**, **Glyph**, **Surge**, and **Compile**. This repository turns her companion-model geometry into collector cards, a 3 mm rod floating display, and a magnetic NFC fundraising stand that a single-color Ender 3 can print.
 
 - Project: [https://isquared.dev](https://isquared.dev)
 - Prototype: [https://isquared.dev/prototype/](https://isquared.dev/prototype/)
@@ -33,6 +33,16 @@ Infie is iSquared’s project-management agent. Her four forms are **Mist**, **G
 | --- | --- | --- | --- |
 | ![Figure](previews/infie-floating-figure-angled.png) | ![Base](previews/infie-floating-base-angled.png) | ![Accent](previews/infie-floating-accent-angled.png) | ![Gauge](previews/rod-fit-test-gauge-angled.png) |
 
+### Magnetic NFC fundraising stand
+
+![Magnetic Infie stand front](previews/magnetic-stand-front.png)
+
+![Magnetic Infie stand angled](previews/magnetic-stand-angled.png)
+
+| Figure | Arch | Base | Magnet gauge |
+| --- | --- | --- | --- |
+| ![Magnetic figure](previews/infie-mag-figure-angled.png) | ![Arch](previews/infie-mag-arch-angled.png) | ![Magnetic base](previews/infie-mag-base-angled.png) | ![Magnet gauge](previews/magnet-fit-test-gauge-angled.png) |
+
 ## What is in this repo
 
 | Path | Purpose |
@@ -47,6 +57,11 @@ Infie is iSquared’s project-management agent. Her four forms are **Mist**, **G
 | `stl/floating/infie-floating-figure-back.stl` | Optional print-flat back half with rod socket |
 | `stl/floating/infie-floating-accent.stl` | Snap-on infinity halo |
 | `stl/floating/rod-fit-test-gauge.stl` | 3.15 / 3.25 / 3.35 / 3.45 mm hole gauge |
+| `stl/magnetic/infie-mag-base.stl` | Magnetic-stand base with NFC pocket, tether bore, and arch mortises |
+| `stl/magnetic/infie-mag-arch.stl` | Print-flat portal arch with a downward magnet pocket |
+| `stl/magnetic/infie-mag-figure.stl` | Lightweight Infie figure with top magnet pocket and tail tether |
+| `stl/magnetic/infie-mag-nfc-cap.stl` | Flush cover for the underside NFC pocket |
+| `stl/magnetic/magnet-fit-test-gauge.stl` | 10.1 / 10.2 / 10.3 / 10.4 mm magnet-pocket gauge |
 | `assets/forms/infie-geometry.json` | Extracted centerline, eyes, tail, and form details |
 | `scripts/generate.py` | Regenerates every STL |
 | `scripts/verify_meshes.py` | Watertight / volume / bed checks |
@@ -65,6 +80,8 @@ Cards are 85 × 55 × 3.0 mm with three Z tiers for manual filament swaps:
 
 The floating edition uses a 3 mm clear acrylic rod. Default sockets are 3.25 mm diameter. Print the gauge first and regenerate with `--socket-diameter` if your rod pack needs a different fit.
 
+The $15 fundraising edition hangs Infie under a magnetized arch. Two 10 × 3 mm disc magnets, a 25 mm NTAG215 sticker, and 0.20–0.25 mm monofilament keep the hardware BOM near $1. Program the tag to `https://isquared.dev/prototype/`. Default magnet pockets are 10.3 × 3.3 mm.
+
 ## Regenerate
 
 ```bash
@@ -80,6 +97,7 @@ Useful generator flags:
 python3 scripts/generate.py --cards --card-width 85 --card-height 55 --min-stroke 0.8
 python3 scripts/generate.py --floating --rod-diameter 3.0 --socket-diameter 3.25 --socket-depth 9.5
 python3 scripts/generate.py --floating --figure-height 58 --base-width 76
+python3 scripts/generate.py --magnetic --magnet-diameter 10.3 --magnet-depth 3.3
 ```
 
 To refresh the extracted geometry from a companion checkout:
@@ -88,7 +106,7 @@ To refresh the extracted geometry from a companion checkout:
 python3 scripts/extract_geometry.py --source /path/to/assets/infie
 ```
 
-Print settings, pause-at-height layers, bed batching, and rod assembly are in [PRINTING.md](PRINTING.md).
+Print settings, pause-at-height layers, bed batching, rod assembly, magnet polarity, NFC programming, and tether tensioning are in [PRINTING.md](PRINTING.md).
 
 ## License
 
