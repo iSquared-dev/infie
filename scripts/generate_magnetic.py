@@ -4,12 +4,9 @@ from __future__ import annotations
 
 import numpy as np
 import manifold3d as m3d
-from shapely.geometry import LineString, Polygon
-from shapely.ops import unary_union
+from shapely.geometry import LineString
 
-from generate import figure_scale
 from meshlib import (
-    as_multipolygon,
     extrude_poly,
     i_squared_mark,
     manifold_to_trimesh,
@@ -23,23 +20,16 @@ from meshlib import (
     union_all,
 )
 
-MAG_DEFAULTS = {
-    "base_width": 100.0,
-    "base_depth": 56.0,
-    "base_height": 14.0,
-    "figure_height": 58.0,
-    "magnet_diameter": 6.3,
-    "magnet_depth": 3.4,
-    "nfc_diameter": 26.5,
-    "nfc_wall": 1.2,
-    "tether_diameter": 1.2,
-    "arch_thickness": 9.2,
-    "slot_width": 6.3,
-    "slot_thickness": 3.3,
-    "slot_height": 6.4,
-    "loop_radius": 4.75,
-    "apex_above_deck": 110.0,
-}
+# Magnetic figure is scaled from the loop width, then the tube is set to a
+# uniform diameter that can hide a 6 mm disc with no external housing.
+MAG_FIGURE_WIDTH = 83.0
+MAG_TUBE_DIAMETER = 10.2
+MAG_WALL = 1.35
+SLOT_CLEARANCE = 6.25
+FIGURE_SLOT_THICKNESS = 3.30
+ARCH_SLOT_THICKNESS = 6.40
+SLOT_DROP = 6.40
+AIR_GAP = 9.0
 
 
 def magnet_pocket(diameter, depth, axis="z"):
@@ -59,20 +49,32 @@ def magnet_pocket(diameter, depth, axis="z"):
     raise ValueError(axis)
 
 
-def teardrop_hole_y(diameter, length):
-    """Horizontal hole along +Y with a 45-degree roof for support-free FDM."""
-    r = diameter * 0.5
-    hole = m3d.Manifold.cylinder(length, r, r, 36).rotate([-90, 0, 0])
-    roof = m3d.Manifold.cube((r * 1.15, length, r * 1.15), center=True)
-    return hole, roof
+def magnet_slot(diameter, thickness, drop):
+    """Edge-on disc slot. X=diameter, Y=thickness, Z=drop-in height.
+
+    The disc stands in the slot during the print-flat pause. After the part is
+    stood upright, the thickness axis is vertical, so the flat pole faces point
+    up on Infie and down on the arch.
+    """
+    return m3d.Manifold.cube((diameter, thickness, drop), center=True)
 
 
-def magnet_slot(args):
-    """Edge-on 6x3 mm disc slot. Axis: X=diameter, Y=thickness, Z=drop-in height."""
-    return m3d.Manifold.cube(
-        (args.magnet_diameter, 3.3, 6.4),
-        center=True,
-    )
+def magnetic_scale(geom, target_width):
+    centers = np.array(geom["core"]["centerline"])
+    src_w = float(centers[:, 0].max() - centers[:, 0].min())
+    return target_width / src_w
+
+
+def planar_loop(geom, scale):
+    """Scale the loop and bring its centerline onto one print plane.
+
+    The companion loop twists in Z. At magnetic scale that twist is wider than
+    a 9.6 mm tube can hide, so the magnetic figure keeps Infie's XY silhouette
+    and uses a shared crest plane. Both cavities then seal on one pause.
+    """
+    centers = np.array(geom["core"]["centerline"], dtype=np.float64) * scale
+    centers[:, 2] = 0.0
+    return centers
 
 
 def loop_crests(centers):
@@ -82,87 +84,78 @@ def loop_crests(centers):
 
 
 def build_mag_figure(geom, args, half=None):
-    scale = figure_scale(geom, args.mag_figure_height)
-    centers = np.array(geom["core"]["centerline"]) * scale
-    # Keep Infie's original tube through most of the loop; crest housings are added later.
-    tube_r = float(np.mean(np.array(geom["core"]["radii"]) * scale))
-    loop = tube_along_path(centers, tube_r, radial=22, closed=True)
+    if half is not None:
+        raise ValueError("magnetic figure is a one-piece print")
+    scale = magnetic_scale(geom, args.mag_figure_width)
+    centers = planar_loop(geom, scale)
+    tube_r = args.mag_tube_diameter * 0.5
+    loop = tube_along_path(centers, tube_r, radial=28, closed=True)
     parts = [trimesh_to_manifold(loop)]
 
     for eye in geom["eyes"].values():
-        c = np.array(eye["center"]) * scale
-        r = np.maximum(np.array(eye["radii"]) * scale, [1.45, 1.95, 1.25])
-        parts.append(sphere_at(c, r, quality=20))
-        nearest = centers[np.argmin(np.linalg.norm(centers - c, axis=1))]
-        bridge = tube_along_path(np.vstack([c, nearest]), radius=1.15, radial=12, closed=False)
+        c = np.array(eye["center"], dtype=np.float64) * scale
+        c[2] = tube_r * 0.18
+        r = np.maximum(np.array(eye["radii"]) * scale, [1.7, 2.3, 1.45])
+        parts.append(sphere_at(c, r, quality=22))
+        nearest = centers[np.argmin(np.linalg.norm(centers[:, :2] - c[:2], axis=1))]
+        bridge = tube_along_path(np.vstack([c, nearest]), radius=1.35, radial=12, closed=False)
         parts.append(trimesh_to_manifold(bridge))
 
-    spine = np.array(geom["tail"]["spine"]) * scale
+    spine = np.array(geom["tail"]["spine"], dtype=np.float64) * scale
+    spine[:, 2] *= 0.15
     if len(spine) >= 2:
         spine = spine.copy()
         spine[0] = 0.25 * spine[0] + 0.75 * (centers[0] + centers[len(centers) // 2]) * 0.5
+        spine[0, 2] = 0.0
     parts.append(
         trimesh_to_manifold(
-            tube_along_path(spine, radius=3.6, radial=16, closed=False, radius_end=1.45)
+            tube_along_path(spine, radius=4.4, radial=16, closed=False, radius_end=1.7)
         )
     )
     for sample in geom["tail"].get("wisp_samples", [])[:5]:
-        wisp = np.array(sample) * scale
+        wisp = np.array(sample, dtype=np.float64) * scale
         if len(wisp) < 3:
             continue
+        wisp[:, 2] *= 0.15
         wisp[0] = spine[0]
         parts.append(
             trimesh_to_manifold(
-                tube_along_path(wisp, radius=1.45, radial=10, closed=False, radius_end=0.65)
+                tube_along_path(wisp, radius=1.7, radial=10, closed=False, radius_end=0.75)
             )
         )
 
     body = union_all(parts)
+    # Seat the round tube on the bed with only a hair of flat, keeping the
+    # cavity walls inside the uniform cross-section.
     tm = manifold_to_trimesh(body)
-    # Keep a flat back for printing, but leave enough depth for a sealed magnet slot.
-    flatten_z = float(tm.bounds[0][2]) + 0.35
-    body = body - m3d.Manifold.cube((400, 400, 40), center=True).translate(
+    flatten_z = float(tm.bounds[0][2]) + 0.15
+    body = body - m3d.Manifold.cube((500, 500, 40), center=True).translate(
         [0, 0, flatten_z - 20]
     )
 
-    # Hidden crest slots. Magnets stand edge-on in print pose so their flat faces
-    # point up/down after Infie is stood upright. Both slots share one Z so a
-    # single pause-at-height can seal them together.
     left, right = loop_crests(centers)
-    slot_z = 0.5 * (float(left[2]) + float(right[2]))
-    slot = magnet_slot(args)
+    slot = magnet_slot(args.magnet_diameter, FIGURE_SLOT_THICKNESS, SLOT_DROP)
+    # Shared Z keeps both roofs on one pause. After the bed shift, place the
+    # cavity top on a 0.2 mm layer boundary with >=1.2 mm of roof above it.
+    tm = manifold_to_trimesh(body)
+    zmin = float(tm.bounds[0][2])
+    printed_height = float(tm.bounds[1][2]) - zmin
+    # Drop the cavity below the curved crown so the slot corners keep >=1.2 mm.
+    cavity_top = np.floor((printed_height - 1.8) / 0.2) * 0.2
+    slot_z = zmin + cavity_top - SLOT_DROP * 0.5
     for crest in (left, right):
-        # Gentle local thickening keeps >=1.2 mm walls around the shared-Z slot.
-        body = body + m3d.Manifold.sphere(5.5, 28).translate(
-            [float(crest[0]), float(crest[1]) - 0.6, slot_z]
-        )
-        body = body - slot.translate([float(crest[0]), float(crest[1]) - 0.4, slot_z])
+        # Center the slot on the crest so the round 10 mm tube keeps >=1.2 mm
+        # at the cavity corners. The upward pole face then sits behind the crest.
+        body = body - slot.translate([float(crest[0]), float(crest[1]), slot_z])
 
-    # Tail tether bore and knot recess at the lowest tail point.
     tm = manifold_to_trimesh(body)
     tail_tip = spine[-1]
     tip_y = float(tm.bounds[0][1])
     bore_r = args.tether_diameter * 0.5
-    bore = m3d.Manifold.cylinder(10.0, bore_r, bore_r, 20).rotate([-90, 0, 0])
+    bore = m3d.Manifold.cylinder(12.0, bore_r, bore_r, 20).rotate([-90, 0, 0])
     body = body - bore.translate([float(tail_tip[0]), tip_y - 0.4, float(tail_tip[2])])
-    knot = m3d.Manifold.cylinder(2.2, 2.1, 2.1, 24).rotate([-90, 0, 0])
+    knot = m3d.Manifold.cylinder(2.4, 2.3, 2.3, 24).rotate([-90, 0, 0])
     body = body - knot.translate([float(tail_tip[0]), tip_y - 0.2, float(tail_tip[2])])
-
-    if half in ("front", "back"):
-        tm = manifold_to_trimesh(body)
-        zmid = float(tm.bounds.mean(axis=0)[2])
-        if half == "front":
-            body = body.trim_by_plane([0, 0, 1], zmid)
-            pin = m3d.Manifold.cylinder(2.8, 1.2, 1.2, 20)
-            body = body + pin.translate([float(cog[0]), float(cog[1]) + 1.5, zmid - 0.3])
-        else:
-            body = body.trim_by_plane([0, 0, -1], -zmid)
-        tm = manifold_to_trimesh(body)
-        tris = [Polygon(face[:, :2]) for face in tm.triangles if Polygon(face[:, :2]).area > 1e-6]
-        plate = extrude_poly(as_multipolygon(unary_union(tris)).buffer(0.8), 1.35)
-        plate = plate.translate([0, 0, zmid if half == "front" else zmid - 1.35])
-        body = union_all([body, plate])
-
     return translate_to_bed(body)
 
 
@@ -171,102 +164,115 @@ def arch_centerline(width, height):
     left = -radius
     right = radius
     pts = [(left, 0.0), (left, height - radius)]
-    for a in np.linspace(np.pi, 0.0, 48):
+    for a in np.linspace(np.pi, 0.0, 56):
         pts.append((radius * np.cos(a), height - radius + radius * np.sin(a)))
     pts.extend([(right, height - radius), (right, 0.0)])
     return pts
 
 
-def build_mag_arch(args, crest_xs=(-22.46, 23.10)):
-    width = 86.0
-    # Print height includes the tenons; assembled apex sits near apex_above_deck.
-    height = args.apex_above_deck + 2.0
-    # Wider smooth band hides the 6 mm magnets with no hanging boss.
-    band = LineString(arch_centerline(width, height)).buffer(5.0, cap_style=2, join_style=1, resolution=12)
-    solid = extrude_poly(band, args.arch_thickness)
+def arch_layout(args, crest_xs):
+    """Return arch centerline width and print height for the scaled figure."""
+    span = abs(float(crest_xs[1]) - float(crest_xs[0]))
+    # Inner opening clears the scaled loop, with the band outside that opening.
+    inner = max(args.mag_figure_width + 16.0, span + 28.0)
+    band = args.arch_band
+    width = inner + band
+    # Print height is chosen later from the assembled gap; this is the portal rise.
+    height = args.apex_above_deck
+    return width, height, band
 
-    # Place hidden slots on the crown directly above Infie's loop crests.
+
+def build_mag_arch(args, crest_xs=(-31.3, 32.2)):
+    width, height, band = arch_layout(args, crest_xs)
+    band_poly = LineString(arch_centerline(width, height)).buffer(
+        band * 0.5, cap_style=2, join_style=1, resolution=14
+    )
+    solid = extrude_poly(band_poly, args.arch_thickness)
+
     radius = width * 0.5
     crown_cy = height - radius
-    slot = magnet_slot(args)
+    slot = magnet_slot(args.magnet_diameter, ARCH_SLOT_THICKNESS, SLOT_DROP)
+    # Center the stack in Z, then snap the open top onto a 0.2 mm layer.
+    cavity_top = np.floor((args.arch_thickness - MAG_WALL) / 0.2) * 0.2
+    slot_z = cavity_top - SLOT_DROP * 0.5
     for x in crest_xs:
-        x = float(np.clip(x, -radius + 8.0, radius - 8.0))
+        x = float(np.clip(x, -radius + band, radius - band))
         y = crown_cy + np.sqrt(max(radius * radius - x * x, 0.0))
-        # Shift slightly outward so the inner shell stays >= 1.2 mm.
         outward = np.array([x, y - crown_cy], dtype=np.float64)
         outward /= np.linalg.norm(outward) + 1e-9
-        solid = solid - slot.translate(
-            [x + outward[0] * 0.4, y + outward[1] * 0.4, args.arch_thickness * 0.5]
-        )
+        # Keep the axis-aligned stack on the crown centerline. The crown is
+        # sloped above Infie's crests, so a band-centered slot stays enclosed.
+        solid = solid - slot.translate([x, y, slot_z])
 
-    tenon = m3d.Manifold.cube((6.4, 8.0, args.arch_thickness - 1.2), center=True)
-    solid = solid + tenon.translate([-width * 0.5, -3.6, args.arch_thickness * 0.5])
-    solid = solid + tenon.translate([width * 0.5, -3.6, args.arch_thickness * 0.5])
+    tenon = m3d.Manifold.cube((7.2, 8.4, args.arch_thickness - 1.4), center=True)
+    solid = solid + tenon.translate([-width * 0.5, -3.8, args.arch_thickness * 0.5])
+    solid = solid + tenon.translate([width * 0.5, -3.8, args.arch_thickness * 0.5])
     return translate_to_bed(solid)
 
 
 def build_mag_base(args):
     w, d, h = args.mag_base_width, args.mag_base_depth, args.mag_base_height
-    slab = extrude_poly(rounded_rect(w, d, 6.0), h)
+    slab = extrude_poly(rounded_rect(w, d, 7.0), h)
 
-    # Twin mortises for the arch feet, toward the back of the deck.
-    mortise = m3d.Manifold.cube((7.0, 8.6, 8.4), center=True)
-    slab = slab - mortise.translate([w * 0.5 - 43.0, d - 10.0, h - 4.0])
-    slab = slab - mortise.translate([w * 0.5 + 43.0, d - 10.0, h - 4.0])
+    foot_x = args.mag_arch_foot_x
+    mortise = m3d.Manifold.cube((7.8, 9.0, 8.6), center=True)
+    slab = slab - mortise.translate([w * 0.5 - foot_x, d - 11.0, h - 4.1])
+    slab = slab - mortise.translate([w * 0.5 + foot_x, d - 11.0, h - 4.1])
 
-    # Center tether bore through the deck, aligned under the apex magnet.
     bore = m3d.Manifold.cylinder(h + 0.6, args.tether_diameter * 0.5, args.tether_diameter * 0.5, 20)
     slab = slab - bore.translate([w * 0.5, d * 0.50, -0.3])
 
-    # Underside NFC well behind a 1.2 mm top wall, plus a flush cover seat.
     nfc_r = args.nfc_diameter * 0.5
     well_depth = h - args.nfc_wall
     well = m3d.Manifold.cylinder(well_depth + 0.2, nfc_r, nfc_r, 64)
     slab = slab - well.translate([w * 0.5, d * 0.50, -0.1])
 
-    # Underside tension-cleat channel leading from the tether bore to a knot well.
-    cleat = m3d.Manifold.cube((3.2, 16.0, 2.4), center=True)
-    slab = slab - cleat.translate([w * 0.5, d * 0.50 - 10.0, 1.2])
+    cleat = m3d.Manifold.cube((3.2, 18.0, 2.4), center=True)
+    slab = slab - cleat.translate([w * 0.5, d * 0.50 - 11.0, 1.2])
     knot = m3d.Manifold.cylinder(2.6, 3.2, 3.2, 28)
-    slab = slab - knot.translate([w * 0.5, d * 0.50 - 18.0, -0.1])
+    slab = slab - knot.translate([w * 0.5, d * 0.50 - 20.0, -0.1])
 
-    text = text_at("iSquared.dev", 6.0, w * 0.5, 11.5, min_stroke=0.8)
+    text = text_at("iSquared.dev", 6.4, w * 0.5, 12.0, min_stroke=0.8)
     letters = extrude_poly(text, 0.8).translate([0, 0, h])
-    mark = extrude_poly(place_geom(i_squared_mark(7.0, 0.8), w * 0.5, 44.0), 0.8).translate([0, 0, h])
+    mark = extrude_poly(place_geom(i_squared_mark(7.4, 0.8), w * 0.5, d - 12.0), 0.8).translate(
+        [0, 0, h]
+    )
     return translate_to_bed(union_all([slab, letters, mark]))
 
 
 def build_nfc_cap(args):
     cap = m3d.Manifold.cylinder(1.8, 13.05, 13.05, 64)
-    # Shallow finger notch so the cap can be lifted later.
     notch = m3d.Manifold.cube((6.0, 2.2, 0.8), center=True).translate([0, 12.2, 0.4])
     return translate_to_bed(cap - notch)
 
 
 def build_magnet_gauge(args):
-    dias = [6.1, 6.2, 6.3, 6.4]
-    width, depth, height = 52.0, 16.0, 4.4
+    dias = [6.15, 6.25, 6.35, 6.45]
+    width, depth, height = 56.0, 16.0, 4.4
     plate = extrude_poly(rounded_rect(width, depth, 2.0), height)
-    xs = np.linspace(8.0, width - 8.0, len(dias))
+    xs = np.linspace(8.5, width - 8.5, len(dias))
     for x, dia in zip(xs, dias):
         pocket = magnet_pocket(dia, 3.4, axis="z")
         plate = plate - pocket.translate([float(x), 9.4, height - 3.4])
-        label = text_at(f"{dia:.1f}", 2.4, float(x), 3.4, min_stroke=0.45)
+        label = text_at(f"{dia:.2f}", 2.3, float(x), 3.3, min_stroke=0.45)
         plate = union_all([plate, extrude_poly(label, 0.6).translate([0, 0, height])])
     return translate_to_bed(plate)
 
 
-def _crest_xs(geom, args):
-    scale = figure_scale(geom, args.mag_figure_height)
-    centers = np.array(geom["core"]["centerline"]) * scale
+def crest_xs(geom, args):
+    scale = magnetic_scale(geom, args.mag_figure_width)
+    centers = planar_loop(geom, scale)
     left, right = loop_crests(centers)
     return float(left[0]), float(right[0])
 
 
 def magnetic_jobs(geom, args):
+    xs = crest_xs(geom, args)
+    width, _, _ = arch_layout(args, xs)
+    args.mag_arch_foot_x = width * 0.5
     return [
         ("magnetic/infie-mag-base.stl", lambda: build_mag_base(args)),
-        ("magnetic/infie-mag-arch.stl", lambda: build_mag_arch(args, crest_xs=_crest_xs(geom, args))),
+        ("magnetic/infie-mag-arch.stl", lambda: build_mag_arch(args, crest_xs=xs)),
         ("magnetic/infie-mag-figure.stl", lambda: build_mag_figure(geom, args)),
         ("magnetic/infie-mag-nfc-cap.stl", lambda: build_nfc_cap(args)),
         ("magnetic/magnet-fit-test-gauge.stl", lambda: build_magnet_gauge(args)),

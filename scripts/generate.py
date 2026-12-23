@@ -76,17 +76,21 @@ def parse_args():
     p.add_argument("--socket-depth", type=float, default=FLOAT_DEFAULTS["socket_depth"])
     p.add_argument("--figure-height", type=float, default=FLOAT_DEFAULTS["figure_height"])
     p.add_argument("--base-width", type=float, default=FLOAT_DEFAULTS["base_width"])
-    p.add_argument("--mag-base-width", type=float, default=100.0)
-    p.add_argument("--mag-base-depth", type=float, default=56.0)
+    p.add_argument("--mag-base-width", type=float, default=148.0)
+    p.add_argument("--mag-base-depth", type=float, default=68.0)
     p.add_argument("--mag-base-height", type=float, default=14.0)
     p.add_argument("--mag-figure-height", type=float, default=58.0)
-    p.add_argument("--magnet-diameter", type=float, default=6.3)
-    p.add_argument("--magnet-depth", type=float, default=3.4)
+    p.add_argument("--mag-figure-width", type=float, default=83.0)
+    p.add_argument("--mag-tube-diameter", type=float, default=10.2)
+    p.add_argument("--magnet-diameter", type=float, default=6.25)
+    p.add_argument("--magnet-depth", type=float, default=3.3)
     p.add_argument("--nfc-diameter", type=float, default=26.5)
     p.add_argument("--nfc-wall", type=float, default=1.2)
     p.add_argument("--tether-diameter", type=float, default=1.2)
-    p.add_argument("--arch-thickness", type=float, default=9.2)
-    p.add_argument("--apex-above-deck", type=float, default=110.0)
+    p.add_argument("--arch-thickness", type=float, default=9.6)
+    p.add_argument("--arch-band", type=float, default=13.2)
+    p.add_argument("--apex-above-deck", type=float, default=128.0)
+    p.add_argument("--mag-arch-foot-x", type=float, default=58.0)
     p.add_argument("--out", type=Path, default=ROOT / "stl")
     return p.parse_args()
 
@@ -459,8 +463,11 @@ def write_manifest(out: Path, args, written):
         },
         "magnetic": {
             "base_mm": [args.mag_base_width, args.mag_base_depth, args.mag_base_height],
-            "figure_height_mm": args.mag_figure_height,
+            "figure_width_mm": args.mag_figure_width,
+            "tube_diameter_mm": args.mag_tube_diameter,
             "magnet_pocket_mm": [args.magnet_diameter, args.magnet_depth],
+            "arch_band_mm": args.arch_band,
+            "arch_thickness_mm": args.arch_thickness,
             "nfc_diameter_mm": args.nfc_diameter,
             "nfc_wall_mm": args.nfc_wall,
             "tether_diameter_mm": args.tether_diameter,

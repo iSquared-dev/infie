@@ -262,20 +262,27 @@ def assemble_magnetic():
     arch = load(STL / "magnetic" / "infie-mag-arch.stl")
     figure = load(STL / "magnetic" / "infie-mag-figure.stl")
     base.apply_translation(-base.bounds[0])
+    deck = float(base.bounds[1][2])
     # Arch prints flat on its side: stand it up so thickness becomes depth.
     arch = arch.copy()
     arch.apply_transform(trimesh.transformations.rotation_matrix(np.deg2rad(90), [1, 0, 0]))
     arch.apply_translation(-arch.bounds[0])
-    arch.apply_translation([2.0, 42.0, 6.0])
+    arch_x = (base.bounds[1][0] - (arch.bounds[1][0] - arch.bounds[0][0])) * 0.5
+    arch.apply_translation([arch_x, base.bounds[1][1] - 16.0, deck - 6.0])
     figure = figure.copy()
     figure.apply_transform(trimesh.transformations.rotation_matrix(np.deg2rad(90), [1, 0, 0]))
-    figure.apply_translation(-figure.centroid)
-    # Hover Infie under the apex with a ~10 mm top gap and ~36 mm bottom gap.
-    figure.apply_translation([50.0, 28.0, 14.0 + 36.0 + 29.0])
+    figure.apply_translation(-figure.bounds[0])
+    # Place a 9 mm air gap between Infie's crest tops and the arch underside.
+    crown = arch.vertices[arch.vertices[:, 2] > arch.bounds[1][2] - 18.0]
+    underside = float(crown[:, 2].min())
+    fig_x = (base.bounds[1][0] - (figure.bounds[1][0] - figure.bounds[0][0])) * 0.5
+    fig_y = 30.0
+    fig_z = underside - 9.0 - (figure.bounds[1][2] - figure.bounds[0][2])
+    figure.apply_translation([fig_x, fig_y, fig_z])
     tail_z = float(figure.bounds[0][2])
-    gap = max(8.0, tail_z - 14.2)
-    line = trimesh.creation.cylinder(radius=0.18, height=gap, sections=10)
-    line.apply_translation([50.0, 28.0, 14.2 + gap * 0.5])
+    gap = max(8.0, tail_z - deck)
+    line = trimesh.creation.cylinder(radius=0.12, height=gap, sections=10)
+    line.apply_translation([base.bounds[1][0] * 0.5, fig_y + 8.0, deck + gap * 0.5])
     return [base, arch, figure, line]
 
 
@@ -356,7 +363,7 @@ def render_magnetic_xray():
     eye, target, up = frame_camera(meshes, "angled")
     img = caption(
         rasterize(meshes, cols, eye, target, size=(1100, 780), fov=30, up=up),
-        "Hidden 6x3 mm magnet slots — figure and arch cutaway",
+        "Hidden 6x3 mm magnets — figure slots and stacked arch pairs",
     )
     img.save(OUT / "magnetic-stand-xray.png")
     print("wrote magnetic xray preview")

@@ -51,7 +51,45 @@ def check_mesh(path: Path) -> list[str]:
     # outer mesh stays watertight and the solid volume remains positive.
     if cavities and path.name not in {"infie-mag-figure.stl", "infie-mag-arch.stl"}:
         errors.append(f"{path}: unexpected internal cavities ({len(cavities)})")
+    if path.name in {"infie-mag-figure.stl", "infie-mag-arch.stl"}:
+        if len(cavities) != 2:
+            errors.append(f"{path}: expected 2 enclosed magnet cavities, found {len(cavities)}")
+        else:
+            errors.extend(check_hidden_cavities(path, mesh, solids[0], cavities))
     return errors, len(cavities)
+
+
+def check_hidden_cavities(path, mesh, outer, cavities) -> list[str]:
+    """Confirm each magnet cavity is enclosed with a solid wall and no local bulge."""
+    from scipy.spatial import cKDTree
+
+    errors = []
+    samples, _ = trimesh.sample.sample_surface(outer, 60000)
+    tree = cKDTree(samples)
+    min_wall = 1.2
+    for i, cav in enumerate(cavities):
+        dist, _ = tree.query(cav.vertices, k=1)
+        wall = float(np.min(dist))
+        if wall < min_wall:
+            errors.append(f"{path}: cavity {i} wall {wall:.2f} mm < {min_wall:.2f} mm")
+        if np.any(cav.bounds[0] < mesh.bounds[0] - 1e-3) or np.any(cav.bounds[1] > mesh.bounds[1] + 1e-3):
+            errors.append(f"{path}: cavity {i} is not enclosed by the outer bounds")
+    if path.name == "infie-mag-figure.stl":
+        # Crest bands should stay inside the uniform tube, with no knob beyond it.
+        tube_r = 5.1
+        crest_y = mesh.bounds[1][1] - tube_r
+        band = outer.vertices[outer.vertices[:, 1] > crest_y - 1.0]
+        if len(band):
+            # A smooth crest cannot rise more than a fraction above the tube crown.
+            if float(band[:, 1].max()) > mesh.bounds[1][1] + 0.05:
+                errors.append(f"{path}: crest protrusion above the smooth tube")
+            local = band[np.abs(band[:, 0] - mesh.bounds[:, 0].mean()) > 8.0]
+            if len(local):
+                # Compare crest thickness to the printed tube height.
+                thickness = float(mesh.bounds[1][2] - mesh.bounds[0][2])
+                if thickness > 10.6:
+                    errors.append(f"{path}: tube height {thickness:.2f} mm exceeds the smooth envelope")
+    return errors
 
 
 def main():

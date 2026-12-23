@@ -153,9 +153,9 @@ This edition uses cheap bulk hardware and a single-color Ender 3. Target BOM is 
 
 | Part | Spec | Approx. cost |
 | --- | --- | --- |
-| Disc magnets, 4× | 6 mm diameter × 3 mm thick, N48/N52 | $0.20–$0.40 |
+| Disc magnets, 6× | 6 mm diameter × 3 mm thick, N48/N52 | $0.30–$0.50 |
 | NFC sticker | 25 mm round NTAG215, ~0.3 mm thick | $0.25–$0.40 |
-| Invisible tether | 0.20–0.25 mm clear monofilament, 4–6 lb | $0.05 |
+| Invisible tether | 0.20 mm clear monofilament, 4–6 lb | $0.05 |
 | CA glue | 1 dab per magnet, tag cover, and arch feet | $0.05 |
 | PLA | base + arch + figure + cap + gauge share | $0.20–$0.35 |
 | **Total** | | **about $1** |
@@ -164,17 +164,17 @@ Sell or pledge the assembled stand at **$15**. Print the magnet gauge before a b
 
 ### 1. Magnet gauge
 
-The gauge has labeled pockets at **6.1 / 6.2 / 6.3 / 6.4 mm**, each 3.4 mm deep. Drop a 6 × 3 mm magnet into each pocket. The default slots use **6.3 mm**. If that fit is wrong, regenerate:
+The gauge has labeled pockets at **6.15 / 6.25 / 6.35 / 6.45 mm**, each 3.4 mm deep. Drop a 6 × 3 mm magnet into each pocket. The default slots use **6.25 mm**. If that fit is wrong, regenerate:
 
 ```bash
-python3 scripts/generate.py --magnetic --magnet-diameter 6.2
+python3 scripts/generate.py --magnetic --magnet-diameter 6.35
 ```
 
 A 6 × 3 mm magnet should drop in with light finger pressure. The pocket entry is chamfered.
 
 ### 2. Base
 
-- Size: **100 × 56 × 14.8 mm** including 0.8 mm raised lettering. The base is wider than the earlier 80 mm sketch so the smooth arch can clear Infie’s loops.
+- Size: **148 × 68 × 14.8 mm** including 0.8 mm raised lettering. The base is sized to the wider arch.
 - Print with the large flat bottom on the bed
 - Optional two-tone: pause at **Z = 14.0 mm** (layer 70) and switch to white for `iSquared.dev` and `i²`
 - Two rear mortises accept the arch feet
@@ -194,33 +194,35 @@ Optional pause-at-height seal: if you would rather bury the tag mid-print, pause
 
 ### 3. Arch
 
-Print `infie-mag-arch.stl` **flat on its side**. No supports. Size is about **96.0 × 124.6 × 9.2 mm**. The inner curve is smooth, with no hanging magnet boss.
+Print `infie-mag-arch.stl` **flat on its side**. No supports. Size is about **125.4 × 142.6 × 9.6 mm**. The inner curve is smooth, with no hanging magnet boss.
 
-The two hidden slots sit in the crown above Infie’s loop crests. Each slot is **6.3 × 3.3 × 6.4 mm**. In print pose the slot opens upward in Z so a magnet can be dropped in edge-on. After the arch is stood up, the magnet’s 3.3 mm thickness is vertical and its flat circular faces point **down** toward Infie.
+The two hidden slots sit in the crown above Infie’s loop crests. Each slot is **6.25 × 6.40 × 6.40 mm** and holds **two** stacked 6 × 3 mm magnets. In print pose the slot opens upward in Z so the pair can be dropped in edge-on. After the arch is stood up, the stack is vertical and its flat circular faces point **down** toward Infie.
 
 Pause-at-height:
 
-1. Pause at **Z = 7.8 mm** (**layer 39** at 0.2 mm). Both slots are fully formed and still open.
-2. Check polarity before the magnets go in. The faces that attract Infie’s magnets must point toward the inside of the arch, which becomes downward after assembly.
-3. Drop one magnet into each slot, add a tiny dab of CA, and resume. A stock Ender 3 brass nozzle is non-magnetic, so it will not pull the magnets back out.
-4. The remaining **1.4 mm** roof seals both slots by the end of the print.
+1. Pause at **Z = 8.2 mm** (**layer 41** at 0.2 mm). Both slots are fully formed and still open.
+2. Check polarity before the magnets go in. Stack each pair so the two discs attract, and keep the face that attracts Infie pointing toward the inside of the arch.
+3. Drop one stacked pair into each slot, add a tiny dab of CA, and resume. A stock Ender 3 brass nozzle is non-magnetic, so it will not pull the magnets back out.
+4. The roof seals both slots by the end of the print.
 
-Then dry-fit the feet into the base mortises and glue them if the snap fit is loose. Assembled, the hidden magnet faces sit about **105–115 mm** above the base deck, with about **1.2 mm** of PLA between each magnet face and the air gap.
+Then dry-fit the feet into the base mortises and glue them if the snap fit is loose.
 
 ### 4. Figure
 
-Print `infie-mag-figure.stl` **on its flattened back**. Size is about **70.5 × 61.1 × 13.2 mm**. There is no stem, cup, or magnet pocket on the outside. The loop crests are only gently thickened so the hidden slots stay enclosed.
+Print `infie-mag-figure.stl` **on its back**. Size is about **93.2 × 77.7 × 10.1 mm**. The loop is a uniform **10.2 mm** tube with no stem, cup, knob, or magnet pocket on the outside.
 
-Each crest has a sealed **6.3 × 3.3 × 6.4 mm** slot. The magnet stands edge-on in the print: its 6 mm diameter spans the slot height, and its 3 mm thickness lies along the standing vertical axis. After Infie is stood up, the flat circular faces point **up** toward the arch.
+Each crest has a sealed **6.25 × 3.30 × 6.40 mm** slot. The magnet stands edge-on in the print: its 6 mm diameter spans the slot height, and its 3 mm thickness lies along the standing vertical axis. After Infie is stood up, the flat circular faces point **up** toward the arch.
+
+Use **2 perimeters** and **10–15% gyroid**. Solid volume is about 20.2 cm³; the printed figure plus two magnets should land near **12–16 g**.
 
 Pause-at-height:
 
-1. Pause at **Z = 9.8 mm** (**layer 49** at 0.2 mm). Both crest slots are fully formed and still open.
+1. Pause at **Z = 8.2 mm** (**layer 41** at 0.2 mm). Both crest slots are fully formed and still open.
 2. Check polarity. The faces that attract the arch magnets must point toward the crest tops, which become upward after assembly.
 3. Drop one magnet into each slot, add a tiny dab of CA, and resume. A brass nozzle will not lift the magnets.
 4. The roof seals both slots before the print finishes.
 
-Tail tip: **1.2 mm** tether bore and knot recess. Solid volume is about 7.0 cm³; at 10–15% infill the printed figure should land near **8–12 g**.
+Tail tip: **1.2 mm** tether bore and knot recess. Full assembly notes are in [docs/MAGNETIC_BUILD_GUIDE.md](docs/MAGNETIC_BUILD_GUIDE.md).
 
 ### 5. Magnet polarity
 
@@ -231,7 +233,7 @@ Hold the magnets together **before** the pause. Mark the faces that attract. Ins
 1. Tie a small knot in 0.20–0.25 mm clear monofilament and seat it in Infie’s tail recess. A dab of CA on the knot is optional.
 2. Drop the free end through the base tether bore.
 3. Let the magnets lift Infie.
-4. From the underside, pull the line until the air gap between the outer PLA surfaces is **8–12 mm**.
+4. From the underside, pull the line until the air gap between Infie’s crest tops and the arch underside is **9 mm**.
 5. Take a turn around the tension cleat, tie off in the knot well, and add a drop of CA.
 6. Trim the excess line. The bottom gap under Infie’s tail should land around **30–40 mm**.
 
@@ -241,10 +243,10 @@ Print-time notes for one stand, 0.2 mm layers:
 
 - Gauge: ~5 min
 - NFC cap: ~5 min
-- Figure: ~35–50 min, ~8–12 g at 10–15% infill
-- Arch: ~45–70 min
-- Base: ~70–100 min
-- Full set: roughly 3 hours
+- Figure: ~45–70 min, about 11–14 g at 2 perimeters and 10–15% gyroid
+- Arch: ~60–90 min
+- Base: ~90–120 min
+- Full set: roughly 4 hours
 
 ## Checklist
 
@@ -254,9 +256,10 @@ Print-time notes for one stand, 0.2 mm layers:
 - [ ] Base socket opens upward
 - [ ] Figure printed on its back
 - [ ] Rod length leaves Infie floating 35–50 mm above the base
-- [ ] Magnet gauge printed and 6.3 mm pocket fit confirmed
-- [ ] Figure paused at Z = 9.8 mm / layer 49 and arch paused at Z = 7.8 mm / layer 39
+- [ ] Magnet gauge printed and 6.25 mm pocket fit confirmed
+- [ ] Figure paused at Z = 8.2 mm / layer 41 and arch paused at Z = 8.2 mm / layer 41
 - [ ] Attracting magnet faces point toward each other before the prints resume
+- [ ] Arch slots each hold a stacked pair of 6 × 3 mm magnets
 - [ ] NFC tag programmed to `https://isquared.dev/prototype/` and readable through the base deck
-- [ ] Monofilament tensioned to a 10–14 mm magnet gap
+- [ ] Monofilament tensioned to a 9 mm crest-to-arch gap
 - [ ] `python3 scripts/verify_meshes.py` still passes after any regeneration
