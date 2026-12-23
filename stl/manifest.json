@@ -1,0 +1,296 @@
+{
+  "generator": "scripts/generate.py",
+  "card": {
+    "width_mm": 85.0,
+    "height_mm": 55.0,
+    "corner_radius_mm": 3.0,
+    "base_z_mm": 1.4,
+    "mid_z_mm": 2.2,
+    "top_z_mm": 3.0,
+    "min_stroke_mm": 0.8
+  },
+  "floating": {
+    "rod_diameter_mm": 3.0,
+    "socket_diameter_mm": 3.25,
+    "socket_depth_mm": 9.5,
+    "figure_height_mm": 58.0,
+    "base_width_mm": 76.0
+  },
+  "magnetic": {
+    "base_mm": [
+      148.0,
+      68.0,
+      14.0
+    ],
+    "figure_width_mm": 83.0,
+    "tube_diameter_mm": 10.4,
+    "magnet_pocket_mm": [
+      6.25,
+      3.3
+    ],
+    "arch_band_mm": 13.2,
+    "arch_thickness_mm": 9.6,
+    "nfc_diameter_mm": 26.5,
+    "nfc_wall_mm": 1.2,
+    "tether_diameter_mm": 1.2,
+    "apex_above_deck_mm": 128.0
+  },
+  "files": [
+    {
+      "path": "stl/cards/infie-card-mist.stl",
+      "bounds": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          85.0,
+          55.0,
+          3.0
+        ]
+      ],
+      "volume_mm3": 7475.139528605006
+    },
+    {
+      "path": "stl/cards/infie-card-glyph.stl",
+      "bounds": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          85.0,
+          55.0,
+          3.0
+        ]
+      ],
+      "volume_mm3": 7567.825332486907
+    },
+    {
+      "path": "stl/cards/infie-card-surge.stl",
+      "bounds": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          85.0,
+          55.0,
+          3.0
+        ]
+      ],
+      "volume_mm3": 7544.152756736184
+    },
+    {
+      "path": "stl/cards/infie-card-compile.stl",
+      "bounds": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          85.0,
+          55.0,
+          3.0
+        ]
+      ],
+      "volume_mm3": 7515.841962433733
+    },
+    {
+      "path": "stl/floating/infie-floating-base.stl",
+      "bounds": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          76.0,
+          52.0,
+          12.800000190734863
+        ]
+      ],
+      "volume_mm3": 46845.59776128846
+    },
+    {
+      "path": "stl/floating/infie-floating-figure.stl",
+      "bounds": [
+        [
+          0.0,
+          0.0,
+          -9.536743306171047e-08
+        ],
+        [
+          70.45211029052734,
+          61.12493896484375,
+          12.430159568786621
+        ]
+      ],
+      "volume_mm3": 6320.894676445846
+    },
+    {
+      "path": "stl/floating/infie-floating-figure-front.stl",
+      "bounds": [
+        [
+          1.278479658139986e-06,
+          2.6862693403018056e-07,
+          7.450580707946131e-10
+        ],
+        [
+          71.02989959716797,
+          60.27480697631836,
+          6.515079975128174
+        ]
+      ],
+      "volume_mm3": 3516.810106715287
+    },
+    {
+      "path": "stl/floating/infie-floating-figure-back.stl",
+      "bounds": [
+        [
+          5.534108709071006e-07,
+          5.459854151013133e-07,
+          -9.536743306171047e-08
+        ],
+        [
+          71.15203857421875,
+          61.82094955444336,
+          6.2150797843933105
+        ]
+      ],
+      "volume_mm3": 4030.1031233718127
+    },
+    {
+      "path": "stl/floating/infie-floating-accent.stl",
+      "bounds": [
+        [
+          1.2128018624935066e-06,
+          -7.003400526173209e-09,
+          0.0
+        ],
+        [
+          76.05107116699219,
+          38.08729553222656,
+          2.200000047683716
+        ]
+      ],
+      "volume_mm3": 3895.2186001123227
+    },
+    {
+      "path": "stl/floating/rod-fit-test-gauge.stl",
+      "bounds": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          52.0,
+          16.0,
+          4.599999904632568
+        ]
+      ],
+      "volume_mm3": 3188.1112750149828
+    },
+    {
+      "path": "stl/magnetic/infie-mag-base.stl",
+      "bounds": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          148.0,
+          68.0,
+          14.800000190734863
+        ]
+      ],
+      "volume_mm3": 131994.1555183349
+    },
+    {
+      "path": "stl/magnetic/infie-mag-arch.stl",
+      "bounds": [
+        [
+          7.629394644936838e-07,
+          0.0,
+          0.0
+        ],
+        [
+          125.4000015258789,
+          142.57711791992188,
+          9.600000381469727
+        ]
+      ],
+      "volume_mm3": 40984.97313824598
+    },
+    {
+      "path": "stl/magnetic/infie-mag-figure.stl",
+      "bounds": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          93.38455200195312,
+          81.84761047363281,
+          14.927558898925781
+        ]
+      ],
+      "volume_mm3": 16290.133392638605
+    },
+    {
+      "path": "stl/magnetic/infie-mag-silver-accent.stl",
+      "bounds": [
+        [
+          -1.3633980699978565e-07,
+          -4.027285456231766e-07,
+          -1.2908275337508712e-08
+        ],
+        [
+          29.09918212890625,
+          12.319690704345703,
+          1.3600000143051147
+        ]
+      ],
+      "volume_mm3": 33.24433573259359
+    },
+    {
+      "path": "stl/magnetic/infie-mag-nfc-cap.stl",
+      "bounds": [
+        [
+          1.9073486612342094e-07,
+          1.9073486612342094e-07,
+          0.0
+        ],
+        [
+          26.100000381469727,
+          26.100000381469727,
+          1.7999999523162842
+        ]
+      ],
+      "volume_mm3": 952.7372681103406
+    },
+    {
+      "path": "stl/magnetic/magnet-fit-test-gauge.stl",
+      "bounds": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          56.0,
+          16.0,
+          5.0
+        ]
+      ],
+      "volume_mm3": 3503.9378941173927
+    }
+  ]
+}
