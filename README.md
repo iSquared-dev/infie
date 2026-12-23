@@ -39,6 +39,8 @@ Infie is iSquared’s project-management agent. Her four forms are **Mist**, **G
 
 ![Magnetic Infie stand angled](previews/magnetic-stand-angled.png)
 
+![Hidden magnet cutaway](previews/magnetic-stand-xray.png)
+
 | Figure | Arch | Base | Magnet gauge |
 | --- | --- | --- | --- |
 | ![Magnetic figure](previews/infie-mag-figure-angled.png) | ![Arch](previews/infie-mag-arch-angled.png) | ![Magnetic base](previews/infie-mag-base-angled.png) | ![Magnet gauge](previews/magnet-fit-test-gauge-angled.png) |
@@ -58,10 +60,10 @@ Infie is iSquared’s project-management agent. Her four forms are **Mist**, **G
 | `stl/floating/infie-floating-accent.stl` | Snap-on infinity halo |
 | `stl/floating/rod-fit-test-gauge.stl` | 3.15 / 3.25 / 3.35 / 3.45 mm hole gauge |
 | `stl/magnetic/infie-mag-base.stl` | Magnetic-stand base with NFC pocket, tether bore, and arch mortises |
-| `stl/magnetic/infie-mag-arch.stl` | Print-flat portal arch with a downward magnet pocket |
-| `stl/magnetic/infie-mag-figure.stl` | Lightweight Infie figure with top magnet pocket and tail tether |
+| `stl/magnetic/infie-mag-arch.stl` | Smooth print-flat portal arch with two hidden magnet slots |
+| `stl/magnetic/infie-mag-figure.stl` | Clean Infie figure with two hidden crest magnet slots and a tail tether |
 | `stl/magnetic/infie-mag-nfc-cap.stl` | Flush cover for the underside NFC pocket |
-| `stl/magnetic/magnet-fit-test-gauge.stl` | 10.1 / 10.2 / 10.3 / 10.4 mm magnet-pocket gauge |
+| `stl/magnetic/magnet-fit-test-gauge.stl` | 6.1 / 6.2 / 6.3 / 6.4 mm magnet-pocket gauge |
 | `assets/forms/infie-geometry.json` | Extracted centerline, eyes, tail, and form details |
 | `scripts/generate.py` | Regenerates every STL |
 | `scripts/verify_meshes.py` | Watertight / volume / bed checks |
@@ -80,7 +82,7 @@ Cards are 85 × 55 × 3.0 mm with three Z tiers for manual filament swaps:
 
 The floating edition uses a 3 mm clear acrylic rod. Default sockets are 3.25 mm diameter. Print the gauge first and regenerate with `--socket-diameter` if your rod pack needs a different fit.
 
-The $15 fundraising edition hangs Infie under a magnetized arch. Two 10 × 3 mm disc magnets, a 25 mm NTAG215 sticker, and 0.20–0.25 mm monofilament keep the hardware BOM near $1. Program the tag to `https://isquared.dev/prototype/`. Default magnet pockets are 10.3 × 3.3 mm.
+The $15 fundraising edition hangs Infie under a smooth arch with four hidden 6 × 3 mm disc magnets. The magnets sit edge-on in sealed slots so their flat faces point up and down when the stand is assembled. A 25 mm NTAG215 sticker and 0.20–0.25 mm monofilament keep the hardware BOM near $1. Program the tag to `https://isquared.dev/prototype/`. Default slot clearance is 6.3 mm.
 
 ## Regenerate
 
@@ -97,7 +99,7 @@ Useful generator flags:
 python3 scripts/generate.py --cards --card-width 85 --card-height 55 --min-stroke 0.8
 python3 scripts/generate.py --floating --rod-diameter 3.0 --socket-diameter 3.25 --socket-depth 9.5
 python3 scripts/generate.py --floating --figure-height 58 --base-width 76
-python3 scripts/generate.py --magnetic --magnet-diameter 10.3 --magnet-depth 3.3
+python3 scripts/generate.py --magnetic --magnet-diameter 6.3 --mag-base-width 100
 ```
 
 To refresh the extracted geometry from a companion checkout:

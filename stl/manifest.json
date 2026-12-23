@@ -165,17 +165,17 @@
       "path": "stl/magnetic/infie-mag-arch.stl",
       "bounds": [
         [
-          -7.629394644936838e-07,
+          0.0,
           -9.536743306171047e-08,
           0.0
         ],
         [
-          75.5999984741211,
-          123.38101196289062,
-          9.0
+          96.0,
+          124.57598876953125,
+          9.199999809265137
         ]
       ],
-      "volume_mm3": 19195.436715497985
+      "volume_mm3": 25633.55726859802
     },
     {
       "path": "stl/magnetic/infie-mag-base.stl",
@@ -186,12 +186,12 @@
           0.0
         ],
         [
-          80.0,
+          100.0,
           56.0,
           14.800000190734863
         ]
       ],
-      "volume_mm3": 54173.934294230654
+      "volume_mm3": 69853.93425458466
     },
     {
       "path": "stl/magnetic/infie-mag-figure.stl",
@@ -199,15 +199,15 @@
         [
           0.0,
           0.0,
-          -7.555283509930177e-09
+          9.536743306171047e-08
         ],
         [
           70.45211029052734,
-          62.335472106933594,
-          14.399999618530273
+          61.05271911621094,
+          13.230159759521484
         ]
       ],
-      "volume_mm3": 7084.153017058617
+      "volume_mm3": 6985.3496040021055
     },
     {
       "path": "stl/magnetic/infie-mag-nfc-cap.stl",
@@ -234,44 +234,12 @@
           0.0
         ],
         [
-          58.0,
-          18.0,
-          4.800000190734863
+          52.0,
+          16.0,
+          5.0
         ]
       ],
-      "volume_mm3": 3276.0842938416754
+      "volume_mm3": 3226.170997597328
     }
-  ],
-  "card": {
-    "width_mm": 85.0,
-    "height_mm": 55.0,
-    "corner_radius_mm": 3.0,
-    "base_z_mm": 1.4,
-    "mid_z_mm": 2.2,
-    "top_z_mm": 3.0,
-    "min_stroke_mm": 0.8
-  },
-  "floating": {
-    "rod_diameter_mm": 3.0,
-    "socket_diameter_mm": 3.25,
-    "socket_depth_mm": 9.5,
-    "figure_height_mm": 58.0,
-    "base_width_mm": 76.0
-  },
-  "magnetic": {
-    "base_mm": [
-      80.0,
-      56.0,
-      14.0
-    ],
-    "figure_height_mm": 58.0,
-    "magnet_pocket_mm": [
-      10.3,
-      3.3
-    ],
-    "nfc_diameter_mm": 26.5,
-    "nfc_wall_mm": 1.2,
-    "tether_diameter_mm": 1.2,
-    "apex_above_deck_mm": 110.0
-  }
+  ]
 }

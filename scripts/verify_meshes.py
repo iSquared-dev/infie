@@ -23,7 +23,7 @@ def check_mesh(path: Path) -> list[str]:
     errors = []
     mesh = trimesh.load(path, force="mesh")
     if mesh.is_empty or len(mesh.faces) == 0:
-        return [f"{path}: empty mesh"]
+        return [f"{path}: empty mesh"], 0
     if not mesh.is_watertight:
         errors.append(f"{path}: not watertight")
     if not mesh.is_winding_consistent:
@@ -42,10 +42,16 @@ def check_mesh(path: Path) -> list[str]:
         # Cards and figures may have tunnels (sockets) so genus can be >0.
         pass
     # Manifold / no huge inverted components
-    solids = [p for p in mesh.split(only_watertight=False) if abs(p.volume) > 1.0]
+    parts = [p for p in mesh.split(only_watertight=False) if abs(p.volume) > 1.0]
+    solids = [p for p in parts if p.volume > 1.0]
+    cavities = [p for p in parts if p.volume < -1.0]
     if len(solids) != 1:
         errors.append(f"{path}: expected one solid body, found {len(solids)}")
-    return errors
+    # Enclosed magnet pockets appear as internal shells. They are allowed when the
+    # outer mesh stays watertight and the solid volume remains positive.
+    if cavities and path.name not in {"infie-mag-figure.stl", "infie-mag-arch.stl"}:
+        errors.append(f"{path}: unexpected internal cavities ({len(cavities)})")
+    return errors, len(cavities)
 
 
 def main():
@@ -58,14 +64,16 @@ def main():
         return 1
     failed = 0
     for path in paths:
-        errs = check_mesh(path)
+        checked = check_mesh(path)
+        errs, cavities = checked if isinstance(checked, tuple) else (checked, 0)
         mesh = trimesh.load(path, force="mesh")
         size = mesh.bounds[1] - mesh.bounds[0]
         status = "OK" if not errs else "FAIL"
+        extra = f"  cavities={cavities}" if cavities else ""
         print(
             f"{status:4} {path.relative_to(ROOT)}  "
             f"size={size[0]:.2f}x{size[1]:.2f}x{size[2]:.2f} mm  "
-            f"vol={mesh.volume:.1f} mm^3  watertight={mesh.is_watertight}"
+            f"vol={mesh.volume:.1f} mm^3  watertight={mesh.is_watertight}{extra}"
         )
         for err in errs:
             print("   ", err)

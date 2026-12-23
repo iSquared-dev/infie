@@ -266,16 +266,16 @@ def assemble_magnetic():
     arch = arch.copy()
     arch.apply_transform(trimesh.transformations.rotation_matrix(np.deg2rad(90), [1, 0, 0]))
     arch.apply_translation(-arch.bounds[0])
-    arch.apply_translation([2.2, 42.0, 6.0])
+    arch.apply_translation([2.0, 42.0, 6.0])
     figure = figure.copy()
     figure.apply_transform(trimesh.transformations.rotation_matrix(np.deg2rad(90), [1, 0, 0]))
     figure.apply_translation(-figure.centroid)
-    # Hover Infie under the apex with a ~12 mm top gap and ~36 mm bottom gap.
-    figure.apply_translation([40.0, 28.0, 14.0 + 36.0 + 29.0])
+    # Hover Infie under the apex with a ~10 mm top gap and ~36 mm bottom gap.
+    figure.apply_translation([50.0, 28.0, 14.0 + 36.0 + 29.0])
     tail_z = float(figure.bounds[0][2])
     gap = max(8.0, tail_z - 14.2)
     line = trimesh.creation.cylinder(radius=0.18, height=gap, sections=10)
-    line.apply_translation([40.0, 28.0, 14.2 + gap * 0.5])
+    line.apply_translation([50.0, 28.0, 14.2 + gap * 0.5])
     return [base, arch, figure, line]
 
 
@@ -319,6 +319,47 @@ def render_magnetic():
             name,
         )
         img.save(OUT / f"{name}-angled.png")
+    render_magnetic_xray()
+
+
+def render_magnetic_xray():
+    """Cutaway preview of the hidden crest and arch magnet slots."""
+    figure = load(STL / "magnetic" / "infie-mag-figure.stl")
+    arch = load(STL / "magnetic" / "infie-mag-arch.stl")
+    fig_cavs = [p for p in figure.split(only_watertight=False) if p.volume < -1]
+    arch_cavs = [p for p in arch.split(only_watertight=False) if p.volume < -1]
+    # Slice through the shared slot mid-plane so the hidden pockets read clearly.
+    fig_z = float(np.mean([c.bounds[:, 2].mean() for c in fig_cavs])) if fig_cavs else 6.0
+    arch_z = 4.6
+    # Keep the lower half so the hidden slots read as open pockets in the cutaway.
+    fig_cut = figure.slice_plane([0, 0, fig_z], [0, 0, -1])
+    arch_cut = arch.slice_plane([0, 0, arch_z], [0, 0, -1])
+    meshes = []
+    cols = []
+    if fig_cut is not None and len(fig_cut.faces):
+        meshes.append(fig_cut)
+        cols.append(np.array([46, 196, 186], dtype=np.float64))
+    if arch_cut is not None and len(arch_cut.faces):
+        arch_cut = arch_cut.copy()
+        arch_cut.apply_translation([0, -20, 40])
+        meshes.append(arch_cut)
+        cols.append(np.array([90, 100, 110], dtype=np.float64))
+    for cav in fig_cavs:
+        box = cav.convex_hull
+        meshes.append(box)
+        cols.append(np.array([230, 190, 70], dtype=np.float64))
+    for cav in arch_cavs:
+        box = cav.convex_hull
+        box.apply_translation([0, -20, 40])
+        meshes.append(box)
+        cols.append(np.array([230, 190, 70], dtype=np.float64))
+    eye, target, up = frame_camera(meshes, "angled")
+    img = caption(
+        rasterize(meshes, cols, eye, target, size=(1100, 780), fov=30, up=up),
+        "Hidden 6x3 mm magnet slots — figure and arch cutaway",
+    )
+    img.save(OUT / "magnetic-stand-xray.png")
+    print("wrote magnetic xray preview")
 
 
 def render_sheet():
