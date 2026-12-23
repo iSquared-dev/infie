@@ -66,7 +66,12 @@ def rasterize(meshes, colors, eye, target, size=(1100, 780), fov=28.0, bg=(12, 1
         sx = (x * 0.5 + 0.5) * (width - 1)
         sy = (1.0 - (y * 0.5 + 0.5)) * (height - 1)
         faces = mesh.faces
-        normals = mesh.face_normals
+        vnormals = np.asarray(mesh.vertex_normals, dtype=np.float64)
+        metallic = float(np.mean(base) > 190.0 and np.ptp(base) < 24.0)
+        view_dir = np.asarray(eye, dtype=np.float64) - np.asarray(target, dtype=np.float64)
+        view_dir /= np.linalg.norm(view_dir) + 1e-9
+        half = light + view_dir
+        half /= np.linalg.norm(half) + 1e-9
         for fi, face in enumerate(faces):
             pts = np.column_stack([sx[face], sy[face]])
             zz = z[face]
@@ -78,9 +83,6 @@ def rasterize(meshes, colors, eye, target, size=(1100, 780), fov=28.0, bg=(12, 1
             maxy = min(int(np.ceil(pts[:, 1].max())), height - 1)
             if minx >= maxx or miny >= maxy:
                 continue
-            n = normals[fi]
-            shade = 0.28 + 0.72 * max(0.0, float(np.dot(n, light)))
-            col = np.clip(base * shade, 0, 255)
             v0, v1, v2 = pts
             area = (v1[0] - v0[0]) * (v2[1] - v0[1]) - (v2[0] - v0[0]) * (v1[1] - v0[1])
             if abs(area) < 1e-8:
@@ -106,9 +108,21 @@ def rasterize(meshes, colors, eye, target, size=(1100, 780), fov=28.0, bg=(12, 1
             closer = mask & (depth < sub)
             if not np.any(closer):
                 continue
+            n = (
+                bw0[..., None] * vnormals[face[0]]
+                + bw1[..., None] * vnormals[face[1]]
+                + bw2[..., None] * vnormals[face[2]]
+            )
+            n_len = np.linalg.norm(n, axis=2, keepdims=True)
+            n = n / np.clip(n_len, 1e-9, None)
+            ndotl = np.clip(np.sum(n * light, axis=2), 0.0, 1.0)
+            ndoth = np.clip(np.sum(n * half, axis=2), 0.0, 1.0)
+            shade = 0.26 + 0.74 * ndotl
+            spec = (ndoth ** (56.0 if metallic else 22.0)) * (0.55 if metallic else 0.16)
+            col = np.clip(base * shade[..., None] + 255.0 * spec[..., None], 0, 255)
             sub[closer] = depth[closer]
             tile = img[miny : maxy + 1, minx : maxx + 1]
-            tile[closer] = col
+            tile[closer] = col[closer]
     return Image.fromarray(img)
 
 
@@ -271,7 +285,9 @@ def assemble_magnetic():
     arch.apply_translation([arch_x, base.bounds[1][1] - 16.0, deck - 6.0])
     figure = figure.copy()
     figure.apply_transform(trimesh.transformations.rotation_matrix(np.deg2rad(90), [1, 0, 0]))
-    figure.apply_translation(-figure.bounds[0])
+    figure_shift = -figure.bounds[0].copy()
+    figure.apply_translation(figure_shift)
+    silver = standing_silver(figure_shift)
     # Place a 9 mm air gap between Infie's crest tops and the arch underside.
     crown = arch.vertices[arch.vertices[:, 2] > arch.bounds[1][2] - 18.0]
     underside = float(crown[:, 2].min())
@@ -283,7 +299,39 @@ def assemble_magnetic():
     gap = max(8.0, tail_z - deck)
     line = trimesh.creation.cylinder(radius=0.12, height=gap, sections=10)
     line.apply_translation([base.bounds[1][0] * 0.5, fig_y + 8.0, deck + gap * 0.5])
-    return [base, arch, figure, line]
+    placed = []
+    for piece in silver:
+        piece = piece.copy()
+        piece.apply_translation([fig_x, fig_y, fig_z])
+        placed.append(piece)
+    return [base, arch, figure, line, *placed]
+
+
+def standing_silver(figure_shift):
+    """Place the silver accent on the printed figure, then stand both up."""
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from generate_magnetic import magnetic_figure_model, silver_accent_model
+    from meshlib import load_geometry, manifold_to_trimesh
+
+    class Args:
+        mag_figure_width = 83.0
+        mag_tube_diameter = 10.4
+        magnet_diameter = 6.25
+        tether_diameter = 1.2
+
+    geom = load_geometry()
+    args = Args()
+    shift = -manifold_to_trimesh(magnetic_figure_model(geom, args)).bounds[0]
+    stand = trimesh.transformations.rotation_matrix(np.deg2rad(90), [1, 0, 0])
+    pieces = []
+    for man in silver_accent_model(geom, args):
+        mesh = manifold_to_trimesh(man)
+        mesh.apply_translation(shift)
+        mesh.apply_transform(stand)
+        mesh.apply_translation(figure_shift)
+        pieces.append(mesh)
+    return pieces
 
 
 def render_magnetic():
@@ -294,6 +342,7 @@ def render_magnetic():
         np.array([46, 196, 186], dtype=np.float64),
         np.array([210, 230, 236], dtype=np.float64),
     ]
+    cols.extend([np.array([214, 220, 226], dtype=np.float64)] * (len(parts) - 4))
     eye, target, up = frame_camera(parts, "angled")
     ang = caption(
         rasterize(parts, cols, eye, target, size=(1000, 860), fov=30, up=up),
@@ -318,15 +367,42 @@ def render_magnetic():
         "infie-mag-figure",
         "infie-mag-nfc-cap",
         "magnet-fit-test-gauge",
+        "infie-mag-silver-accent",
     ):
         mesh = load(STL / "magnetic" / f"{name}.stl")
         eye, target, up = frame_camera([mesh], "angled")
+        color = np.array([214, 220, 226] if "silver" in name else [70, 200, 196], dtype=np.float64)
         img = caption(
-            rasterize([mesh], [np.array([70, 200, 196])], eye, target, size=(900, 680), up=up),
+            rasterize([mesh], [color], eye, target, size=(900, 680), up=up),
             name,
         )
         img.save(OUT / f"{name}-angled.png")
     render_magnetic_xray()
+    render_magnetic_closeup()
+
+
+def render_magnetic_closeup():
+    parts = assemble_magnetic()
+    figure = parts[2]
+    silver = parts[4:]
+    focus = [figure, *silver]
+    cols = [np.array([46, 196, 186], dtype=np.float64)]
+    cols.extend([np.array([214, 220, 226], dtype=np.float64)] * len(silver))
+    bounds = figure.bounds
+    # Frame the eyes, the over-under crossing, and the upper braided tail together.
+    center = np.array([
+        0.5 * (bounds[0][0] + bounds[1][0]),
+        0.5 * (bounds[0][1] + bounds[1][1]),
+        bounds[0][2] + 46.0,
+    ])
+    # Three-quarter view so the over-under gap, silver seats, and full braid all read.
+    eye = center + np.array([46.0, -118.0, 4.0])
+    img = caption(
+        rasterize(focus, cols, eye, center, size=(1600, 1280), fov=38, up=np.array([0.0, 0.0, 1.0])),
+        "Magnetic Infie close-up — over-under crossing, silver accents, braided tail",
+    )
+    img.save(OUT / "magnetic-stand-closeup.png")
+    print("wrote magnetic close-up preview")
 
 
 def render_magnetic_xray():

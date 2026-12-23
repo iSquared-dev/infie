@@ -319,6 +319,83 @@ def tube_along_path(path, radius, radial=18, closed=False, radius_end=None):
     return tm
 
 
+def variable_tube(path, radii, radial=36, closed=False):
+    """High-resolution tube with a radius at every path sample."""
+    path = np.asarray(path, dtype=np.float64)
+    radii = np.asarray(radii, dtype=np.float64)
+    if closed and np.linalg.norm(path[0] - path[-1]) > 1e-6:
+        path = np.vstack([path, path[0]])
+        radii = np.append(radii, radii[0])
+    n = len(path)
+    tangents = np.zeros_like(path)
+    tangents[1:-1] = path[2:] - path[:-2]
+    tangents[0] = path[1] - path[0]
+    tangents[-1] = path[-1] - path[-2]
+    if closed:
+        tangents[0] = path[1] - path[-2]
+        tangents[-1] = tangents[0]
+    norms = np.linalg.norm(tangents, axis=1, keepdims=True)
+    tangents = tangents / np.clip(norms, 1e-9, None)
+
+    t0 = tangents[0]
+    helper = np.array([0.0, 0.0, 1.0]) if abs(t0[2]) < 0.9 else np.array([0.0, 1.0, 0.0])
+    normal = np.cross(t0, helper)
+    normal /= np.linalg.norm(normal)
+    binormal = np.cross(t0, normal)
+    binormal /= np.linalg.norm(binormal)
+
+    rings = []
+    for i in range(n):
+        t = tangents[i]
+        prev = tangents[i - 1] if i else t
+        v = np.cross(prev, t)
+        if np.linalg.norm(v) > 1e-8:
+            v /= np.linalg.norm(v)
+            c = float(np.clip(np.dot(prev, t), -1, 1))
+            normal = (
+                normal * c
+                + np.cross(v, normal) * np.linalg.norm(np.cross(prev, t))
+                + v * np.dot(v, normal) * (1 - c)
+            )
+        normal = normal - t * np.dot(normal, t)
+        normal /= np.linalg.norm(normal)
+        binormal = np.cross(t, normal)
+        binormal /= np.linalg.norm(binormal)
+        ang = np.linspace(0, 2 * np.pi, radial, endpoint=False)
+        ring = path[i] + float(radii[i]) * (
+            np.cos(ang)[:, None] * normal + np.sin(ang)[:, None] * binormal
+        )
+        rings.append(ring)
+    if closed:
+        # Reuse the first ring at the seam so the closed tube shares vertices.
+        rings[-1] = rings[0]
+    rings = np.asarray(rings)
+    verts = rings.reshape(-1, 3)
+    faces = []
+    segs = n - 1
+    for i in range(segs):
+        for j in range(radial):
+            a = i * radial + j
+            b = i * radial + (j + 1) % radial
+            c = (i + 1) * radial + j
+            d = (i + 1) * radial + (j + 1) % radial
+            faces.append([a, c, b])
+            faces.append([b, c, d])
+    if not closed:
+        c0 = len(verts)
+        c1 = c0 + 1
+        verts = np.vstack([verts, path[0], path[-1]])
+        for j in range(radial):
+            faces.append([c0, (j + 1) % radial, j])
+            base = (n - 1) * radial
+            faces.append([c1, base + j, base + (j + 1) % radial])
+    tm = trimesh.Trimesh(vertices=verts, faces=np.asarray(faces), process=True)
+    trimesh.repair.fix_normals(tm)
+    if tm.volume < 0:
+        tm.invert()
+    return tm
+
+
 def sphere_at(center, radii, quality=24):
     man = m3d.Manifold.sphere(1.0, quality)
     man = man.scale(list(map(float, radii)))

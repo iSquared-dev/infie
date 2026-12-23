@@ -81,7 +81,7 @@ def parse_args():
     p.add_argument("--mag-base-height", type=float, default=14.0)
     p.add_argument("--mag-figure-height", type=float, default=58.0)
     p.add_argument("--mag-figure-width", type=float, default=83.0)
-    p.add_argument("--mag-tube-diameter", type=float, default=10.2)
+    p.add_argument("--mag-tube-diameter", type=float, default=10.4)
     p.add_argument("--magnet-diameter", type=float, default=6.25)
     p.add_argument("--magnet-depth", type=float, default=3.3)
     p.add_argument("--nfc-diameter", type=float, default=26.5)

@@ -18,18 +18,25 @@ from meshlib import (
     trimesh_to_manifold,
     tube_along_path,
     union_all,
+    variable_tube,
 )
 
-# Magnetic figure is scaled from the loop width, then the tube is set to a
-# uniform diameter that can hide a 6 mm disc with no external housing.
+# Magnetic figure is scaled from the loop width. Crests swell to hide the
+# magnets; the crossover tapers so the over-under stays open.
 MAG_FIGURE_WIDTH = 83.0
-MAG_TUBE_DIAMETER = 10.2
+MAG_TUBE_DIAMETER = 10.4
+CROSS_DIAMETER = 5.6
+CROSS_SEPARATION = 9.2
+TUBE_RADIAL = 64
+TENDRIL_RADIAL = 40
+EYE_QUALITY = 56
 MAG_WALL = 1.35
 SLOT_CLEARANCE = 6.25
 FIGURE_SLOT_THICKNESS = 3.30
 ARCH_SLOT_THICKNESS = 6.40
 SLOT_DROP = 6.40
 AIR_GAP = 9.0
+SILVER_CLEARANCE = 0.12
 
 
 def magnet_pocket(diameter, depth, axis="z"):
@@ -65,16 +72,85 @@ def magnetic_scale(geom, target_width):
     return target_width / src_w
 
 
-def planar_loop(geom, scale):
-    """Scale the loop and bring its centerline onto one print plane.
+def resample_closed(points, count):
+    pts = np.asarray(points, dtype=np.float64)
+    if np.linalg.norm(pts[0] - pts[-1]) > 1e-8:
+        pts = np.vstack([pts, pts[0]])
+    seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+    arc = np.concatenate([[0.0], np.cumsum(seg)])
+    sample = np.linspace(0.0, arc[-1], count, endpoint=False)
+    out = np.column_stack([np.interp(sample, arc, pts[:, i]) for i in range(3)])
+    return out
 
-    The companion loop twists in Z. At magnetic scale that twist is wider than
-    a 9.6 mm tube can hide, so the magnetic figure keeps Infie's XY silhouette
-    and uses a shared crest plane. Both cavities then seal on one pause.
-    """
-    centers = np.array(geom["core"]["centerline"], dtype=np.float64) * scale
-    centers[:, 2] = 0.0
-    return centers
+
+def smoothstep(edge0, edge1, x):
+    t = np.clip((x - edge0) / (edge1 - edge0), 0.0, 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def crossing_centers(xy):
+    """Return the two centerline passes through the infinity crossover."""
+    xy = np.asarray(xy, dtype=np.float64)
+    # The crossover sits near x=0, between the two lobe centers.
+    near = np.where(np.abs(xy[:, 0]) < 4.0)[0]
+    if len(near) < 2:
+        near = np.argsort(np.abs(xy[:, 0]))[:24]
+    # Split those samples into the two strands by index gaps.
+    groups = []
+    current = [int(near[0])]
+    for idx in near[1:]:
+        if int(idx) - current[-1] <= 3:
+            current.append(int(idx))
+        else:
+            groups.append(current)
+            current = [int(idx)]
+    groups.append(current)
+    if len(groups) >= 2 and groups[0][0] == 0 and groups[-1][-1] == len(xy) - 1:
+        groups[0] = groups[-1] + groups[0]
+        groups.pop()
+    groups = sorted(groups, key=len, reverse=True)[:2]
+    picks = []
+    for group in groups:
+        pts = xy[group]
+        picks.append(int(group[int(np.argmin(np.abs(pts[:, 0])))]))
+    if len(picks) < 2:
+        order = np.argsort(np.abs(xy[:, 0]))
+        picks = [int(order[0]), int(order[len(order) // 2])]
+    return picks[0], picks[1]
+
+
+def sculpted_loop(geom, scale, crest_diameter):
+    """Scale Infie's loop, taper the crossover, and restore the over-under."""
+    raw = np.array(geom["core"]["centerline"], dtype=np.float64) * scale
+    centers = resample_closed(raw, 448)
+    # Keep the companion Z sign so one strand stays in front of the other.
+    z_sign = np.sign(centers[:, 2])
+    z_sign[z_sign == 0] = 1.0
+    xy = centers[:, :2]
+    i_a, i_b = crossing_centers(xy)
+    cross_a = xy[i_a]
+    cross_b = xy[i_b]
+    left, right = loop_crests(centers)
+    crest_xy = np.vstack([left[:2], right[:2]])
+
+    radii = []
+    zs = []
+    for i, point in enumerate(xy):
+        d_cross = min(np.linalg.norm(point - cross_a), np.linalg.norm(point - cross_b))
+        d_crest = min(np.linalg.norm(point - crest_xy[0]), np.linalg.norm(point - crest_xy[1]))
+        # 0 at the crossover, 1 toward the crests and outer lobes.
+        swell = smoothstep(5.0, 26.0, d_cross)
+        radius = 0.5 * CROSS_DIAMETER + swell * (0.5 * crest_diameter - 0.5 * CROSS_DIAMETER)
+        # Hold the full over-under through the crossing, then ease back to the crests.
+        over = 1.0 - smoothstep(7.0, 24.0, d_cross)
+        z = float(z_sign[i]) * 0.5 * CROSS_SEPARATION * over
+        # Crests share one print plane so both magnet slots seal together.
+        crest_pull = 1.0 - smoothstep(7.0, 18.0, d_crest)
+        z *= 1.0 - crest_pull
+        radii.append(radius)
+        zs.append(z)
+    centers[:, 2] = np.asarray(zs)
+    return centers, np.asarray(radii), (i_a, i_b)
 
 
 def loop_crests(centers):
@@ -83,80 +159,210 @@ def loop_crests(centers):
     return left[int(np.argmax(left[:, 1]))], right[int(np.argmax(right[:, 1]))]
 
 
-def build_mag_figure(geom, args, half=None):
+def eye_layout(geom, scale, centers):
+    eyes = []
+    for name in ("Eye_L", "Eye_R"):
+        eye = geom["eyes"][name]
+        c = np.array(eye["center"], dtype=np.float64) * scale
+        nearest = centers[np.argmin(np.linalg.norm(centers[:, :2] - c[:2], axis=1))]
+        c[2] = float(nearest[2]) + 1.35
+        r = np.maximum(np.array(eye["radii"]) * scale, [2.15, 2.95, 1.95])
+        eyes.append((c, r, nearest))
+    return eyes
+
+
+def braid_paths(root, tip):
+    """Five organic tendrils that splay, weave, and rejoin at the tip."""
+    # Lateral splay, depth weave, wave count, phase, and root bias.
+    specs = (
+        (3.8, 0.62, 1.05, 0.15, -1.85),
+        (2.3, 0.78, 1.28, 1.45, -0.70),
+        (1.5, 0.48, 0.82, 2.70, 0.05),
+        (2.5, 0.74, 1.22, 3.95, 0.78),
+        (4.0, 0.58, 0.98, 5.20, 1.95),
+    )
+    paths = []
+    ts = np.linspace(0.0, 1.0, 128)
+    spine = tip - root
+    for amp, z_amp, waves, phase, bias in specs:
+        pts = []
+        for t in ts:
+            # Roots stay fused, then the bundle opens like tree-support branches.
+            open_up = smoothstep(0.02, 0.22, t)
+            gather = 1.0 - smoothstep(0.72, 1.0, t)
+            envelope = open_up * gather
+            wave = np.sin(phase + t * waves * 2.0 * np.pi)
+            drift = bias * envelope * (1.0 - 0.35 * t)
+            x = root[0] + t * spine[0] + drift + amp * envelope * wave
+            y = root[1] + t * spine[1]
+            z = root[2] + t * spine[2] + z_amp * envelope * np.cos(phase + t * waves * 2.0 * np.pi)
+            pts.append([x, y, z])
+        paths.append(np.asarray(pts, dtype=np.float64))
+    return paths
+
+
+def braid_grafts(paths):
+    """Short fused bridges so the bundle reads as branching roots, not loose stubs."""
+    grafts = []
+    pairs = ((0, 1, 0.34, 0.46), (3, 4, 0.38, 0.52), (1, 2, 0.58, 0.70))
+    for a, b, ta, tb in pairs:
+        ia = int(round(ta * (len(paths[a]) - 1)))
+        ib = int(round(tb * (len(paths[b]) - 1)))
+        start = paths[a][ia]
+        end = paths[b][ib]
+        mid = 0.5 * (start + end)
+        mid[2] += 0.35
+        grafts.append(resample_open(np.vstack([start, mid, end]), 28))
+    return grafts
+
+
+def figure_solids(geom, args):
+    scale = magnetic_scale(geom, args.mag_figure_width)
+    centers, radii, cross_idx = sculpted_loop(geom, scale, args.mag_tube_diameter)
+    loop = variable_tube(centers, radii, radial=TUBE_RADIAL, closed=True)
+    parts = [trimesh_to_manifold(loop)]
+    eyes = eye_layout(geom, scale, centers)
+
+    for c, r, nearest in eyes:
+        parts.append(sphere_at(c, r, quality=EYE_QUALITY))
+        stalk = np.vstack([nearest, 0.55 * nearest + 0.45 * c, c])
+        stalk = resample_open(stalk, 28)
+        stalk_r = np.linspace(1.32, 1.16, len(stalk))
+        parts.append(trimesh_to_manifold(variable_tube(stalk, stalk_r, radial=TENDRIL_RADIAL, closed=False)))
+
+    cross = 0.5 * (centers[cross_idx[0]] + centers[cross_idx[1]])
+    root = cross.copy()
+    root[1] -= 1.4
+    # Start the bundle inside the crossover so the swollen roots fuse to both strands.
+    root[2] = 0.0
+    tip = np.array([0.4, float(centers[:, 1].min()) - 28.0, 0.0])
+    # Pull the tip from the scaled tail so the plume keeps Infie's length.
+    spine = np.array(geom["tail"]["spine"], dtype=np.float64) * scale
+    tip[0] = float(spine[-1, 0]) * 0.35
+    tip[1] = float(spine[-1, 1])
+    paths = braid_paths(root, tip)
+    for path in paths:
+        t = np.linspace(0.0, 1.0, len(path))
+        # Swollen roots bridge the over-under gap, then taper into the printable tendril.
+        root_swell = 1.0 - smoothstep(0.0, 0.18, t)
+        tendril_r = np.linspace(1.32, 1.08, len(path)) + 0.96 * root_swell
+        parts.append(trimesh_to_manifold(variable_tube(path, tendril_r, radial=TENDRIL_RADIAL, closed=False)))
+    for graft in braid_grafts(paths):
+        graft_r = np.full(len(graft), 1.12)
+        parts.append(trimesh_to_manifold(variable_tube(graft, graft_r, radial=TENDRIL_RADIAL, closed=False)))
+    # Unified braided tip, wide enough for the hidden tether pinhole.
+    tip_path = np.vstack([tip + [0.0, 2.2, 0.0], tip, tip + [0.0, -2.0, 0.0]])
+    parts.append(
+        trimesh_to_manifold(variable_tube(tip_path, [1.55, 1.48, 1.28], radial=TENDRIL_RADIAL, closed=False))
+    )
+    return union_all(parts), centers, radii, eyes, tip
+
+
+def resample_open(points, count):
+    pts = np.asarray(points, dtype=np.float64)
+    seg = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+    arc = np.concatenate([[0.0], np.cumsum(seg)])
+    if arc[-1] < 1e-6:
+        return np.repeat(pts[:1], count, axis=0)
+    sample = np.linspace(0.0, arc[-1], count)
+    return np.column_stack([np.interp(sample, arc, pts[:, i]) for i in range(3)])
+
+
+def flatten_ribbon(path, radii, radial=40):
+    rod = variable_tube(path, radii, radial=radial, closed=False)
+    pivot = rod.bounds.mean(axis=0)
+    rod.apply_translation(-pivot)
+    rod.apply_scale([1.0, 1.0, 0.58])
+    rod.apply_translation(pivot)
+    return trimesh_to_manifold(rod)
+
+
+def silver_layout(eyes, centers, radii, cross_idx):
+    """Accent pieces and the open seats that receive them with ~0.2 mm clearance."""
+    accents = []
+    seats = []
+    for c, r, _nearest in eyes:
+        cap_c = c.copy()
+        cap_c[2] += r[2] * 0.58
+        cap_r = np.array([r[0] * 0.60, r[1] * 0.58, 0.68])
+        accents.append(sphere_at(cap_c, cap_r, quality=48))
+        seat_c = cap_c.copy()
+        seat_c[2] += 0.34
+        seats.append(sphere_at(seat_c, cap_r + np.array([SILVER_CLEARANCE, SILVER_CLEARANCE, 0.28]), quality=40))
+    # Ribbon follows the front crossing strand and sits in a shallow groove.
+    front = cross_idx[0] if centers[cross_idx[0], 2] >= centers[cross_idx[1], 2] else cross_idx[1]
+    idx = [(front + d) % len(centers) for d in range(-18, 19)]
+    ribbon = centers[idx].copy()
+    ribbon[:, 2] = centers[idx, 2] + radii[idx] - 0.40
+    ribbon_r = np.full(len(ribbon), 0.72)
+    accents.append(flatten_ribbon(ribbon, ribbon_r, radial=40))
+    seat_path = ribbon.copy()
+    seat_path[:, 2] += 0.26
+    seats.append(flatten_ribbon(seat_path, ribbon_r + SILVER_CLEARANCE, radial=36))
+    return accents, seats
+
+
+def silver_pieces(eyes, centers, radii, cross_idx):
+    accents, _seats = silver_layout(eyes, centers, radii, cross_idx)
+    return accents
+
+
+def magnetic_figure_model(geom, args, half=None):
     if half is not None:
         raise ValueError("magnetic figure is a one-piece print")
-    scale = magnetic_scale(geom, args.mag_figure_width)
-    centers = planar_loop(geom, scale)
-    tube_r = args.mag_tube_diameter * 0.5
-    loop = tube_along_path(centers, tube_r, radial=28, closed=True)
-    parts = [trimesh_to_manifold(loop)]
-
-    for eye in geom["eyes"].values():
-        c = np.array(eye["center"], dtype=np.float64) * scale
-        c[2] = tube_r * 0.18
-        r = np.maximum(np.array(eye["radii"]) * scale, [1.7, 2.3, 1.45])
-        parts.append(sphere_at(c, r, quality=22))
-        nearest = centers[np.argmin(np.linalg.norm(centers[:, :2] - c[:2], axis=1))]
-        bridge = tube_along_path(np.vstack([c, nearest]), radius=1.35, radial=12, closed=False)
-        parts.append(trimesh_to_manifold(bridge))
-
-    spine = np.array(geom["tail"]["spine"], dtype=np.float64) * scale
-    spine[:, 2] *= 0.15
-    if len(spine) >= 2:
-        spine = spine.copy()
-        spine[0] = 0.25 * spine[0] + 0.75 * (centers[0] + centers[len(centers) // 2]) * 0.5
-        spine[0, 2] = 0.0
-    parts.append(
-        trimesh_to_manifold(
-            tube_along_path(spine, radius=4.4, radial=16, closed=False, radius_end=1.7)
-        )
-    )
-    for sample in geom["tail"].get("wisp_samples", [])[:5]:
-        wisp = np.array(sample, dtype=np.float64) * scale
-        if len(wisp) < 3:
-            continue
-        wisp[:, 2] *= 0.15
-        wisp[0] = spine[0]
-        parts.append(
-            trimesh_to_manifold(
-                tube_along_path(wisp, radius=1.7, radial=10, closed=False, radius_end=0.75)
-            )
-        )
-
-    body = union_all(parts)
-    # Seat the round tube on the bed with only a hair of flat, keeping the
-    # cavity walls inside the uniform cross-section.
-    tm = manifold_to_trimesh(body)
-    flatten_z = float(tm.bounds[0][2]) + 0.15
-    body = body - m3d.Manifold.cube((500, 500, 40), center=True).translate(
-        [0, 0, flatten_z - 20]
-    )
+    body, centers, radii, eyes, tip = figure_solids(geom, args)
+    # Open recesses for the silver caps and ribbon. The cutters break the front
+    # face so the seats stay open instead of becoming enclosed voids.
+    _accents, seats = silver_layout(eyes, centers, radii, crossing_centers(centers[:, :2]))
+    for seat in seats:
+        body = body - seat
 
     left, right = loop_crests(centers)
     slot = magnet_slot(args.magnet_diameter, FIGURE_SLOT_THICKNESS, SLOT_DROP)
-    # Shared Z keeps both roofs on one pause. After the bed shift, place the
-    # cavity top on a 0.2 mm layer boundary with >=1.2 mm of roof above it.
     tm = manifold_to_trimesh(body)
     zmin = float(tm.bounds[0][2])
-    printed_height = float(tm.bounds[1][2]) - zmin
-    # Drop the cavity below the curved crown so the slot corners keep >=1.2 mm.
-    cavity_top = np.floor((printed_height - 1.8) / 0.2) * 0.2
+    # Crests share one plane. Snap the cavity roof to a 0.2 mm layer.
+    crest_z = 0.5 * (float(left[2]) + float(right[2]))
+    cavity_top = np.floor((crest_z - zmin + SLOT_DROP * 0.5) / 0.2) * 0.2
     slot_z = zmin + cavity_top - SLOT_DROP * 0.5
     for crest in (left, right):
-        # Center the slot on the crest so the round 10 mm tube keeps >=1.2 mm
-        # at the cavity corners. The upward pole face then sits behind the crest.
         body = body - slot.translate([float(crest[0]), float(crest[1]), slot_z])
 
     tm = manifold_to_trimesh(body)
-    tail_tip = spine[-1]
     tip_y = float(tm.bounds[0][1])
-    bore_r = args.tether_diameter * 0.5
-    bore = m3d.Manifold.cylinder(12.0, bore_r, bore_r, 20).rotate([-90, 0, 0])
-    body = body - bore.translate([float(tail_tip[0]), tip_y - 0.4, float(tail_tip[2])])
-    knot = m3d.Manifold.cylinder(2.4, 2.3, 2.3, 24).rotate([-90, 0, 0])
-    body = body - knot.translate([float(tail_tip[0]), tip_y - 0.2, float(tail_tip[2])])
-    return translate_to_bed(body)
+    # Tiny hidden pinhole for 0.20 mm monofilament, kept inside the braided tip.
+    bore_r = 0.40
+    bore = m3d.Manifold.cylinder(10.0, bore_r, bore_r, 24).rotate([-90, 0, 0])
+    body = body - bore.translate([float(tip[0]), tip_y - 0.3, float(tip[2])])
+    return body
+
+
+def build_mag_figure(geom, args, half=None):
+    return translate_to_bed(magnetic_figure_model(geom, args, half))
+
+
+def silver_accent_model(geom, args):
+    """Silver pieces in the same model space as the magnetic figure."""
+    scale = magnetic_scale(geom, args.mag_figure_width)
+    centers, radii, cross_idx = sculpted_loop(geom, scale, args.mag_tube_diameter)
+    eyes = eye_layout(geom, scale, centers)
+    return silver_pieces(eyes, centers, radii, cross_idx)
+
+
+def build_silver_accent(geom, args):
+    scale = magnetic_scale(geom, args.mag_figure_width)
+    centers, radii, cross_idx = sculpted_loop(geom, scale, args.mag_tube_diameter)
+    eyes = eye_layout(geom, scale, centers)
+    pieces = silver_pieces(eyes, centers, radii, cross_idx)
+    # Print the accent as separate islands on one plate, already oriented flat.
+    laid = []
+    cursor = 0.0
+    for piece in pieces:
+        tm = manifold_to_trimesh(piece)
+        piece = piece.translate([-float(tm.bounds[0][0]) + cursor, -float(tm.bounds[0][1]), -float(tm.bounds[0][2])])
+        laid.append(piece)
+        cursor += float(tm.bounds[1][0] - tm.bounds[0][0]) + 4.0
+    return union_all(laid)
 
 
 def arch_centerline(width, height):
@@ -261,7 +467,7 @@ def build_magnet_gauge(args):
 
 def crest_xs(geom, args):
     scale = magnetic_scale(geom, args.mag_figure_width)
-    centers = planar_loop(geom, scale)
+    centers, _radii, _cross = sculpted_loop(geom, scale, args.mag_tube_diameter)
     left, right = loop_crests(centers)
     return float(left[0]), float(right[0])
 
@@ -274,6 +480,7 @@ def magnetic_jobs(geom, args):
         ("magnetic/infie-mag-base.stl", lambda: build_mag_base(args)),
         ("magnetic/infie-mag-arch.stl", lambda: build_mag_arch(args, crest_xs=xs)),
         ("magnetic/infie-mag-figure.stl", lambda: build_mag_figure(geom, args)),
+        ("magnetic/infie-mag-silver-accent.stl", lambda: build_silver_accent(geom, args)),
         ("magnetic/infie-mag-nfc-cap.stl", lambda: build_nfc_cap(args)),
         ("magnetic/magnet-fit-test-gauge.stl", lambda: build_magnet_gauge(args)),
     ]

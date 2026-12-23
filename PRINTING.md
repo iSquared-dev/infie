@@ -145,6 +145,7 @@ Files:
 - `stl/magnetic/infie-mag-base.stl`
 - `stl/magnetic/infie-mag-arch.stl`
 - `stl/magnetic/infie-mag-figure.stl`
+- `stl/magnetic/infie-mag-silver-accent.stl`
 - `stl/magnetic/infie-mag-nfc-cap.stl`
 
 This edition uses cheap bulk hardware and a single-color Ender 3. Target BOM is about **$1 per stand**.
@@ -209,20 +210,27 @@ Then dry-fit the feet into the base mortises and glue them if the snap fit is lo
 
 ### 4. Figure
 
-Print `infie-mag-figure.stl` **on its back**. Size is about **93.2 × 77.7 × 10.1 mm**. The loop is a uniform **10.2 mm** tube with no stem, cup, knob, or magnet pocket on the outside.
+Print `infie-mag-figure.stl` **on its back**, with the STL back face at **Z = 0**, the tail toward **Y = 0**, and the crests toward high Y. Size is about **93.4 × 81.8 × 14.9 mm**. The loop swells to **10.4 mm** at the crests and tapers to **5.6 mm** through the over-under crossover. There is no stem, cup, knob, or magnet pocket on the outside. Use tree supports under the crossover bridge and the braided tail only.
 
 Each crest has a sealed **6.25 × 3.30 × 6.40 mm** slot. The magnet stands edge-on in the print: its 6 mm diameter spans the slot height, and its 3 mm thickness lies along the standing vertical axis. After Infie is stood up, the flat circular faces point **up** toward the arch.
 
-Use **2 perimeters** and **10–15% gyroid**. Solid volume is about 20.2 cm³; the printed figure plus two magnets should land near **12–16 g**.
+Use **2 perimeters** and **10–15% gyroid**. Solid volume is about 16.3 cm³; the printed figure plus two magnets should land near **12–16 g**.
 
 Pause-at-height:
 
-1. Pause at **Z = 8.2 mm** (**layer 41** at 0.2 mm). Both crest slots are fully formed and still open.
+1. Pause at **Z = 10.6 mm** (**layer 53** at 0.2 mm). Both crest slots are fully formed and still open.
 2. Check polarity. The faces that attract the arch magnets must point toward the crest tops, which become upward after assembly.
 3. Drop one magnet into each slot, add a tiny dab of CA, and resume. A brass nozzle will not lift the magnets.
 4. The roof seals both slots before the print finishes.
 
-Tail tip: **1.2 mm** tether bore and knot recess. Full assembly notes are in [docs/MAGNETIC_BUILD_GUIDE.md](docs/MAGNETIC_BUILD_GUIDE.md).
+Tail tip: hidden **0.8 mm** pinhole for the 0.20 mm monofilament.
+
+Silver finish, either path:
+
+- Print `infie-mag-silver-accent.stl` in Silver Silk PLA and glue the eye caps and ribbon into the figure recesses, about 0.2 mm clearance.
+- Or print the whole figure body in Dual-Color Teal & Silver Silk PLA.
+
+Full assembly notes are in [docs/MAGNETIC_BUILD_GUIDE.md](docs/MAGNETIC_BUILD_GUIDE.md).
 
 ### 5. Magnet polarity
 
@@ -257,7 +265,9 @@ Print-time notes for one stand, 0.2 mm layers:
 - [ ] Figure printed on its back
 - [ ] Rod length leaves Infie floating 35–50 mm above the base
 - [ ] Magnet gauge printed and 6.25 mm pocket fit confirmed
-- [ ] Figure paused at Z = 8.2 mm / layer 41 and arch paused at Z = 8.2 mm / layer 41
+- [ ] Figure paused at Z = 10.6 mm / layer 53 and arch paused at Z = 8.2 mm / layer 41
+- [ ] Figure printed on its back, with supports only under the crossover bridge and braided tail
+- [ ] Silver accent glued in, or the figure printed in Dual-Color Teal & Silver Silk PLA
 - [ ] Attracting magnet faces point toward each other before the prints resume
 - [ ] Arch slots each hold a stacked pair of 6 × 3 mm magnets
 - [ ] NFC tag programmed to `https://isquared.dev/prototype/` and readable through the base deck
